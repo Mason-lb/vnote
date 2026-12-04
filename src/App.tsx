@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { AlertCircle, Loader2, RotateCcw } from 'lucide-react';
 import { ApiError, api, type SettingsInput, type UpdateWordInput, summaryFromWord } from './api';
 import { isLocalMode, isNativeApp } from './platform';
+import {
+  hexToRgba,
+  isLightColor,
+  loadAppearance,
+  saveAppearance,
+  type AppearanceSettings,
+} from './appearance';
 import type {
   AppSettings,
   LibraryGroup,
@@ -161,6 +168,7 @@ export default function App() {
   const [capture, setCapture] = useState<{ text: string; source?: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() => loadAppearance());
 
   const bootStartedRef = useRef(false);
   const detailsRef = useRef(details);
@@ -190,6 +198,18 @@ export default function App() {
       toastTimersRef.current.delete(id);
     }
   }, []);
+
+  const updateAppearance = useCallback(
+    (next: AppearanceSettings) => {
+      setAppearance(next);
+      try {
+        saveAppearance(next);
+      } catch {
+        pushToast('外观设置太大，浏览器未能保存；本次修改仍会生效。', 'error');
+      }
+    },
+    [pushToast],
+  );
 
   useEffect(() => {
     return () => {
@@ -342,6 +362,17 @@ export default function App() {
       `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
     );
   }, [booting, settings]);
+
+  useEffect(() => {
+    if (!isNativeApp) return;
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail;
+      const text = detail?.text?.trim();
+      if (text) setCapture({ text, source: '阅读器选中内容' });
+    };
+    window.addEventListener('vnote-native-selection', handler);
+    return () => window.removeEventListener('vnote-native-selection', handler);
+  }, []);
 
   useEffect(() => {
     if (!isNativeApp) return;
@@ -711,6 +742,60 @@ export default function App() {
     [words, activeLibrary, search, sort],
   );
 
+  const lightText = isLightColor(appearance.textColor);
+  const workspaceStyle = useMemo<CSSProperties>(() => {
+    const text = appearance.textColor;
+    const vars: Record<string, string> = {
+      '--ink': text,
+      '--ink-soft': hexToRgba(text, 0.8),
+      '--muted': hexToRgba(text, 0.6),
+      '--muted-soft': hexToRgba(text, 0.44),
+      '--reader-ink': lightText ? text : 'var(--ink-soft)',
+    };
+    if (lightText) {
+      Object.assign(vars, {
+        '--paper': 'rgba(18, 28, 24, 0.5)',
+        '--paper-warm': 'rgba(18, 28, 24, 0.74)',
+        '--paper-deep': 'rgba(255, 255, 255, 0.08)',
+        '--paper-tab': 'rgba(18, 28, 24, 0.7)',
+        '--line': 'rgba(255, 255, 255, 0.16)',
+        '--line-strong': 'rgba(255, 255, 255, 0.28)',
+        '--surface-panel': 'rgba(18, 28, 24, 0.64)',
+        '--surface-chat': 'rgba(18, 28, 24, 0.72)',
+        '--surface-input': 'rgba(18, 28, 24, 0.55)',
+        '--surface-hover': 'rgba(255, 255, 255, 0.07)',
+        '--surface-header': 'rgba(18, 28, 24, 0.58)',
+        '--reader-bg': 'rgba(18, 28, 24, 0.4)',
+        '--green-soft': 'rgba(47, 111, 94, 0.26)',
+        '--gold-soft': 'rgba(227, 178, 60, 0.18)',
+        '--terracotta-soft': 'rgba(185, 85, 58, 0.24)',
+      });
+    } else {
+      Object.assign(vars, {
+        '--surface-panel': 'rgba(250, 247, 239, 0.82)',
+        '--surface-chat': '#f7f3e9',
+        '--surface-input': 'rgba(250, 247, 239, 0.75)',
+        '--surface-hover': 'rgba(250, 247, 239, 0.62)',
+        '--surface-header': 'rgba(250, 247, 239, 0.55)',
+        '--reader-bg': 'var(--paper)',
+      });
+    }
+    return vars as CSSProperties;
+  }, [appearance.textColor, lightText]);
+
+  const shellStyle = useMemo<CSSProperties>(() => {
+    if (!appearance.backgroundImage) return {};
+    const veil = lightText
+      ? `rgba(10, 16, 13, ${appearance.overlay})`
+      : `rgba(244, 240, 230, ${appearance.overlay})`;
+    return {
+      backgroundImage: `linear-gradient(${veil}, ${veil}), url("${appearance.backgroundImage}")`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+    };
+  }, [appearance.backgroundImage, appearance.overlay, lightText]);
+
   if (booting) return <BootScreen />;
   if (!settings) {
     return (
@@ -728,7 +813,7 @@ export default function App() {
   const activeWordLoading = isWordTab && !activeWord && !activeWordError;
 
   return (
-    <div className="app-shell">
+    <div className={cn('app-shell', appearance.backgroundImage && 'has-custom-bg')} style={shellStyle}>
       <Sidebar
         groups={groups}
         words={words}
@@ -762,7 +847,11 @@ export default function App() {
         tabIndex={sidebarOpen ? 0 : -1}
       />
 
-      <main className="workspace">
+      <main
+        className="workspace"
+        data-text-tone={lightText ? 'light' : 'dark'}
+        style={workspaceStyle}
+      >
         <TabBar
           tabs={tabs}
           activeTab={activeTab}
@@ -849,6 +938,8 @@ export default function App() {
       <SettingsDialog
         open={dialog?.type === 'settings'}
         settings={settings}
+        appearance={appearance}
+        onAppearanceChange={updateAppearance}
         onClose={() => setDialog(null)}
         onSave={saveSettings}
       />

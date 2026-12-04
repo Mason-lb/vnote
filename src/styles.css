@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    vnote — paper & ink vocabulary notebook
    ========================================================= */
 
@@ -24,6 +24,13 @@
   --terracotta: #b9553a;
   --terracotta-soft: #f6e6df;
   --danger: #b0473a;
+  --surface-panel: rgba(250, 247, 239, 0.72);
+  --surface-chat: #f7f3e9;
+  --surface-input: rgba(250, 247, 239, 0.75);
+  --surface-hover: rgba(250, 247, 239, 0.62);
+  --surface-header: rgba(250, 247, 239, 0.55);
+  --reader-bg: var(--paper);
+  --reader-ink: #29352e;
   --shadow-sm: 0 1px 2px rgba(23, 37, 31, 0.05);
   --shadow-md: 0 10px 30px -12px rgba(23, 37, 31, 0.18);
   --shadow-lg: 0 30px 80px -24px rgba(23, 37, 31, 0.35);
@@ -778,7 +785,7 @@ a {
 }
 
 .quick-add-button:hover {
-  background: var(--paper-warm);
+  background: var(--surface-input);
   border-color: var(--green);
   color: var(--green-deep);
 }
@@ -828,7 +835,7 @@ a {
 }
 
 .secondary-button {
-  background: var(--paper-warm);
+  background: var(--surface-input);
   border: 1px solid var(--line-strong);
   color: var(--ink-soft);
 }
@@ -1069,7 +1076,7 @@ a {
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  background: rgba(250, 247, 239, 0.75);
+  background: var(--surface-input);
   border: 1px solid var(--line);
   border-radius: 9px;
   color: var(--muted);
@@ -1081,7 +1088,7 @@ a {
 
 .search-field:focus-within {
   border-color: rgba(47, 111, 94, 0.55);
-  background: var(--paper-warm);
+  background: var(--surface-input);
   box-shadow: 0 0 0 3px rgba(47, 111, 94, 0.08);
 }
 
@@ -1124,7 +1131,7 @@ a {
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(250, 247, 239, 0.55);
+  background: var(--surface-input);
   font-size: 11px;
   color: var(--muted);
 }
@@ -1173,7 +1180,7 @@ a {
 }
 
 .word-row:hover {
-  background: rgba(250, 247, 239, 0.62);
+  background: var(--surface-hover);
   padding-left: 8px;
 }
 
@@ -1632,7 +1639,7 @@ a {
    ========================================================= */
 
 .panel {
-  background: rgba(250, 247, 239, 0.72);
+  background: var(--surface-panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
@@ -2126,7 +2133,7 @@ a {
   border-left: 1px solid var(--line);
   background:
     radial-gradient(500px 240px at 100% 0%, rgba(227, 178, 60, 0.07), transparent 60%),
-    #f7f3e9;
+    var(--surface-chat);
 }
 
 .chat-head {
@@ -2264,7 +2271,7 @@ a {
 
 .quick-prompt:hover {
   border-color: rgba(47, 111, 94, 0.4);
-  background: var(--paper-warm);
+  background: var(--surface-input);
   transform: translateX(2px);
 }
 
@@ -2544,7 +2551,7 @@ a {
   margin: 0 14px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: var(--paper-warm);
+  background: var(--surface-input);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
   transition:
@@ -2623,7 +2630,7 @@ a {
   border: 1px solid var(--line-strong);
   color: var(--ink-soft);
   font-size: 10px;
-  background: var(--paper);
+  background: var(--surface-input);
 }
 
 .stop-button:hover {
@@ -3018,7 +3025,7 @@ a {
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: none;
-  background: var(--paper);
+  background: var(--surface-input);
   padding: 9px 11px;
   font-size: 12.5px;
   line-height: 1.55;
@@ -3036,7 +3043,7 @@ a {
 .field input:focus,
 .field textarea:focus {
   border-color: rgba(47, 111, 94, 0.55);
-  background: var(--paper-warm);
+  background: var(--surface-input);
   box-shadow: 0 0 0 3px rgba(47, 111, 94, 0.08);
 }
 
@@ -3066,7 +3073,7 @@ a {
   padding: 0 10px 0 6px;
   border-radius: 7px;
   border: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--reader-bg);
   color: var(--ink-soft);
   font-size: 11.5px;
   transition:
@@ -3092,7 +3099,7 @@ a {
   border-radius: 4px;
   border: 1px solid var(--line-strong);
   color: transparent;
-  background: var(--paper-warm);
+  background: var(--surface-input);
 }
 
 .group-choice.is-active .group-choice-check {
@@ -3695,3 +3702,272 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+
+
+/* =========================================================
+   Appearance settings
+   ========================================================= */
+
+.settings-section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.appearance-grid {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.appearance-preview {
+  width: 124px;
+  height: 76px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120px 80px at 70% 0%, rgba(227, 178, 60, 0.12), transparent 70%),
+    var(--paper);
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--muted-soft);
+  font-size: 9px;
+}
+
+.appearance-preview.has-image span {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 19, 0.55);
+  color: #f4f1e8;
+}
+
+.appearance-button-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.appearance-upload {
+  cursor: pointer;
+}
+
+.appearance-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.appearance-slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--green);
+}
+
+.color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.color-swatch {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.color-swatch:hover {
+  transform: scale(1.06);
+}
+
+.color-swatch.is-active {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
+}
+
+.color-custom {
+  position: relative;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  color: #fff;
+  font-size: 9px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.color-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.appearance-error {
+  color: var(--danger);
+}
+
+/* Custom light text: darken the content surfaces so the chosen colour stays legible. */
+.workspace[data-text-tone="light"] .tab:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.workspace[data-text-tone="light"] .quick-add-button,
+.workspace[data-text-tone="light"] .secondary-button,
+.workspace[data-text-tone="light"] .source-chip,
+.workspace[data-text-tone="light"] .reading-tabs,
+.workspace[data-text-tone="light"] .library-total,
+.workspace[data-text-tone="light"] .reading-progress {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line);
+}
+
+.workspace[data-text-tone="light"] .reading-tab.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+}
+
+.workspace[data-text-tone="light"] .source-chip.is-active {
+  background: rgba(111, 174, 145, 0.18);
+  border-color: rgba(111, 174, 145, 0.4);
+  color: #c5ead7;
+}
+
+.workspace[data-text-tone="light"] .article-source,
+.workspace[data-text-tone="light"] .word-group-chip,
+.workspace[data-text-tone="light"] .meaning-pos span,
+.workspace[data-text-tone="light"] .chip,
+.workspace[data-text-tone="light"] .tag {
+  background: rgba(111, 174, 145, 0.16);
+  color: #bfe7d2;
+  border-color: rgba(111, 174, 145, 0.25);
+}
+
+.workspace[data-text-tone="light"] .chip.subtle {
+  background: rgba(185, 85, 58, 0.18);
+  color: #f0b4a2;
+}
+
+.workspace[data-text-tone="light"] .chip.ghost {
+  background: transparent;
+  color: var(--ink-soft);
+  border-color: var(--line);
+}
+
+.workspace[data-text-tone="light"] .status-pill {
+  background: rgba(227, 178, 60, 0.16);
+  color: #f2d995;
+  border-color: rgba(227, 178, 60, 0.28);
+}
+
+.workspace[data-text-tone="light"] .status-pill.is-done {
+  background: rgba(111, 174, 145, 0.16);
+  color: #a9d9bf;
+  border-color: rgba(111, 174, 145, 0.25);
+}
+
+.workspace[data-text-tone="light"] .word-row:hover,
+.workspace[data-text-tone="light"] .article-card:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.workspace[data-text-tone="light"] .chat-message .user-text {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.workspace[data-text-tone="light"] .chat-setup {
+  background: rgba(47, 111, 94, 0.16);
+  border-color: rgba(111, 174, 145, 0.28);
+}
+
+.workspace[data-text-tone="light"] .chat-setup-icon,
+.workspace[data-text-tone="light"] .chat-empty-mark,
+.workspace[data-text-tone="light"] .dictionary-empty {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.workspace[data-text-tone="light"] .quick-prompt {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: var(--line);
+}
+
+.workspace[data-text-tone="light"] .chat-composer {
+  background: var(--surface-input);
+}
+
+.workspace[data-text-tone="light"] .chat-composer textarea {
+  color: var(--ink);
+}
+
+.workspace[data-text-tone="light"] .lined-note {
+  background:
+    repeating-linear-gradient(
+      transparent,
+      transparent 27px,
+      rgba(255, 255, 255, 0.12) 27px,
+      rgba(255, 255, 255, 0.12) 28px
+    );
+}
+
+.workspace[data-text-tone="light"] .reader-bottom-nav button {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line);
+}
+
+.workspace[data-text-tone="light"] .reader-back:hover,
+.workspace[data-text-tone="light"] .reader-font-controls button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.workspace[data-text-tone="light"] .markdown code {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.workspace[data-text-tone="light"] .empty-mark {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.workspace[data-text-tone="light"] .article-cached,
+.workspace[data-text-tone="light"] .word-meta {
+  color: var(--muted-soft);
+}
+
+.workspace[data-text-tone="light"] .tab-term,
+.workspace[data-text-tone="light"] .reader-heading h1,
+.workspace[data-text-tone="light"] .library-title {
+  color: var(--ink);
+}
+
+
+.app-shell:not(.has-custom-bg) .workspace[data-text-tone="light"] {
+  background: var(--forest);
+}
+
+
+.workspace {
+  color: var(--ink);
+}
+
+

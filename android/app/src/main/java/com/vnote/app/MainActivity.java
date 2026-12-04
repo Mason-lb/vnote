@@ -2,6 +2,8 @@ package com.vnote.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -27,6 +29,49 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleCaptureIntent(intent);
+    }
+
+    /**
+     * BridgeActivity.onCreate() has already inflated its layout at this point.
+     * Swap the CapacitorWebView for our VnoteWebView before the Bridge is built,
+     * so Android's native text-selection menu gets the extra "vnote 取词" item.
+     */
+    @Override
+    protected void load() {
+        replaceWebView();
+        super.load();
+    }
+
+    private void replaceWebView() {
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content == null) return;
+        WebView current = findWebView(content);
+        if (current == null || current instanceof VnoteWebView) return;
+        ViewGroup parent = (ViewGroup) current.getParent();
+        if (parent == null) return;
+
+        int index = parent.indexOfChild(current);
+        int webViewId = current.getId();
+        ViewGroup.LayoutParams params = current.getLayoutParams();
+        parent.removeView(current);
+
+        VnoteWebView replacement = new VnoteWebView(this, null);
+        replacement.setId(webViewId);
+        parent.addView(replacement, index, params);
+    }
+
+    private WebView findWebView(ViewGroup root) {
+        for (int index = 0; index < root.getChildCount(); index++) {
+            android.view.View child = root.getChildAt(index);
+            if (child instanceof WebView) {
+                return (WebView) child;
+            }
+            if (child instanceof ViewGroup) {
+                WebView nested = findWebView((ViewGroup) child);
+                if (nested != null) return nested;
+            }
+        }
+        return null;
     }
 
     private void handleCaptureIntent(Intent intent) {

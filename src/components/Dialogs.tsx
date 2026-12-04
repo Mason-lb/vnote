@@ -7,13 +7,22 @@ import {
   Eye,
   EyeOff,
   Folder,
+  ImagePlus,
   KeyRound,
   Loader2,
+  Palette,
   Plus,
+  RotateCcw,
   Sparkles,
   X,
 } from 'lucide-react';
 import { ApiError, type SettingsInput } from '../api';
+import {
+  DEFAULT_APPEARANCE,
+  fileToBackground,
+  normalizeHexColor,
+  type AppearanceSettings,
+} from '../appearance';
 import { isNativeApp } from '../platform';
 import type { AppSettings, LibraryGroup } from '../types';
 import { cn } from '../utils';
@@ -403,11 +412,29 @@ export function ConfirmDialog({
 interface SettingsDialogProps {
   open: boolean;
   settings: AppSettings;
+  appearance: AppearanceSettings;
+  onAppearanceChange: (appearance: AppearanceSettings) => void;
   onClose: () => void;
   onSave: (input: SettingsInput) => Promise<void>;
 }
 
-export function SettingsDialog({ open, settings, onClose, onSave }: SettingsDialogProps) {
+const TEXT_COLOR_PRESETS = [
+  { label: '墨绿', color: '#1b2a24' },
+  { label: '黑', color: '#111111' },
+  { label: '棕', color: '#5b3b2e' },
+  { label: '藏蓝', color: '#243b53' },
+  { label: '米白', color: '#f4f1e8' },
+  { label: '暖白', color: '#f7e8c3' },
+];
+
+export function SettingsDialog({
+  open,
+  settings,
+  appearance,
+  onAppearanceChange,
+  onClose,
+  onSave,
+}: SettingsDialogProps) {
   const [apiKey, setApiKey] = useState('');
   const [baseUrl, setBaseUrl] = useState(settings.llm.baseUrl);
   const [model, setModel] = useState(settings.llm.model);
@@ -416,6 +443,8 @@ export function SettingsDialog({ open, settings, onClose, onSave }: SettingsDial
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [appearanceError, setAppearanceError] = useState('');
+  const [processingImage, setProcessingImage] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -427,7 +456,31 @@ export function SettingsDialog({ open, settings, onClose, onSave }: SettingsDial
     setSaving(false);
     setError('');
     setSaved(false);
+    setAppearanceError('');
+    setProcessingImage(false);
   }, [open, settings]);
+
+  const updateAppearance = (patch: Partial<AppearanceSettings>) => {
+    onAppearanceChange({
+      ...appearance,
+      ...patch,
+      textColor: normalizeHexColor(patch.textColor ?? appearance.textColor),
+    });
+  };
+
+  const chooseBackground = async (file: File | undefined) => {
+    if (!file || processingImage) return;
+    setProcessingImage(true);
+    setAppearanceError('');
+    try {
+      const dataUrl = await fileToBackground(file);
+      updateAppearance({ backgroundImage: dataUrl });
+    } catch (caught) {
+      setAppearanceError(caught instanceof Error ? caught.message : '背景图片处理失败。');
+    } finally {
+      setProcessingImage(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -482,6 +535,126 @@ export function SettingsDialog({ open, settings, onClose, onSave }: SettingsDial
       }
     >
       <form id="settings-form" onSubmit={submit} className="settings-form">
+        <div className="settings-section appearance-section">
+          <div className="settings-section-head">
+            <h3>
+              <Palette size={15} />
+              外观
+            </h3>
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => {
+                setAppearanceError('');
+                onAppearanceChange({ ...DEFAULT_APPEARANCE });
+              }}
+            >
+              <RotateCcw size={12} />
+              恢复默认
+            </button>
+          </div>
+
+          <div className="appearance-grid">
+            <div
+              className={cn('appearance-preview', appearance.backgroundImage && 'has-image')}
+              style={
+                appearance.backgroundImage
+                  ? { backgroundImage: `url("${appearance.backgroundImage}")` }
+                  : undefined
+              }
+            >
+              <span>{appearance.backgroundImage ? '自定义背景' : '默认纸张背景'}</span>
+            </div>
+            <div className="appearance-actions">
+              <div className="appearance-button-row">
+                <label className="secondary-button small appearance-upload">
+                  {processingImage ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <ImagePlus size={14} />
+                  )}
+                  {processingImage ? '处理中…' : appearance.backgroundImage ? '更换图片' : '选择背景图片'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(event) => {
+                      void chooseBackground(event.target.files?.[0]);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                </label>
+                {appearance.backgroundImage && (
+                  <button
+                    type="button"
+                    className="ghost-button small"
+                    onClick={() => updateAppearance({ backgroundImage: null })}
+                  >
+                    <X size={13} />
+                    移除
+                  </button>
+                )}
+              </div>
+              <p className="field-help">图片会压缩后保存在本机，不会上传。</p>
+            </div>
+          </div>
+
+          <label className="appearance-slider">
+            <span className="field-label">
+              背景蒙层
+              <span className="field-optional">{Math.round(appearance.overlay * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={80}
+              step={5}
+              value={Math.round(appearance.overlay * 100)}
+              onChange={(event) => updateAppearance({ overlay: Number(event.target.value) / 100 })}
+            />
+          </label>
+
+          <div className="field appearance-color-field">
+            <span className="field-label">
+              <Palette size={13} />
+              文字颜色
+              <span className="field-optional">浅色文字自动切换深色面板</span>
+            </span>
+            <div className="color-swatches">
+              {TEXT_COLOR_PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.color}
+                  className={cn(
+                    'color-swatch',
+                    normalizeHexColor(appearance.textColor) === preset.color && 'is-active',
+                  )}
+                  style={{ backgroundColor: preset.color }}
+                  title={preset.label}
+                  aria-label={`文字颜色：${preset.label}`}
+                  onClick={() => updateAppearance({ textColor: preset.color })}
+                >
+                  {normalizeHexColor(appearance.textColor) === preset.color && (
+                    <Check size={11} />
+                  )}
+                </button>
+              ))}
+              <label className="color-custom" style={{ backgroundColor: appearance.textColor }}>
+                <span>自定义</span>
+                <input
+                  type="color"
+                  value={normalizeHexColor(appearance.textColor)}
+                  onChange={(event) => updateAppearance({ textColor: event.target.value })}
+                  aria-label="自定义文字颜色"
+                />
+              </label>
+            </div>
+          </div>
+
+          {appearanceError && <p className="field-help appearance-error">{appearanceError}</p>}
+          <p className="field-help">外观修改会立即预览并自动保存。</p>
+        </div>
+
         <div className="settings-section">
           <div className="settings-section-head">
             <h3>DeepSeek API</h3>
