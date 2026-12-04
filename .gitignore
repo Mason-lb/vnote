@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+data-*/
+qa/
+_qa/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.vscode/
+android/keystore.properties
+android/keystore/

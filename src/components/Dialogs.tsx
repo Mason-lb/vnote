@@ -1,0 +1,583 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertCircle,
+  Check,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Folder,
+  KeyRound,
+  Loader2,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { ApiError, type SettingsInput } from '../api';
+import { isNativeApp } from '../platform';
+import type { AppSettings, LibraryGroup } from '../types';
+import { cn } from '../utils';
+
+interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: 'small' | 'medium';
+  icon?: ReactNode;
+}
+
+export function Modal({ open, onClose, title, subtitle, children, footer, size = 'medium', icon }: ModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className={cn('modal', `modal-${size}`)} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-header">
+          <div className="modal-heading">
+            {icon && <span className="modal-icon">{icon}</span>}
+            <div>
+              <h2>{title}</h2>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="关闭">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ErrorNote({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <div className="form-error">
+      <AlertCircle size={15} />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+interface AddWordDialogProps {
+  open: boolean;
+  groups: LibraryGroup[];
+  presetGroupId?: string;
+  onClose: () => void;
+  onSubmit: (input: { term: string; groupIds: string[]; note: string; context: string }) => Promise<void>;
+}
+
+export function AddWordDialog({ open, groups, presetGroupId, onClose, onSubmit }: AddWordDialogProps) {
+  const [term, setTerm] = useState('');
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
+  const [note, setNote] = useState('');
+  const [context, setContext] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTerm('');
+    setSelectedGroups(presetGroupId ? [presetGroupId] : []);
+    setNote('');
+    setContext('');
+    setError('');
+    setSaving(false);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    return () => window.clearTimeout(timer);
+  }, [open, presetGroupId]);
+
+  const toggleGroup = (id: string) => {
+    setSelectedGroups((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const clean = term.trim();
+    if (!clean) {
+      setError('先写下一个单词。');
+      inputRef.current?.focus();
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSubmit({ term: clean, groupIds: selectedGroups, note: note.trim(), context: context.trim() });
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '记录失败，请稍后再试。');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="记录一个单词"
+      subtitle="先收进来，释义和发音会自动补齐。"
+      icon={<Plus size={19} />}
+      footer={
+        <>
+          <span className="modal-hint">按 Enter 快速收词</span>
+          <div className="modal-actions">
+            <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
+              取消
+            </button>
+            <button type="submit" form="add-word-form" className="primary-button" disabled={saving}>
+              {saving ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
+              {saving ? '正在收进笔记本…' : '收进笔记本'}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <form id="add-word-form" onSubmit={handleSubmit}>
+        <label className="field">
+          <span className="field-label">单词</span>
+          <input
+            ref={inputRef}
+            className="word-input"
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="e.g. serendipity"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={80}
+          />
+        </label>
+
+        <div className="field">
+          <span className="field-label">
+            <Folder size={13} />
+            收进自定义词库
+            <span className="field-optional">可选，可多选</span>
+          </span>
+          {groups.length > 0 ? (
+            <div className="group-choice-list">
+              {groups.map((group) => {
+                const active = selectedGroups.includes(group.id);
+                return (
+                  <button
+                    type="button"
+                    key={group.id}
+                    className={cn('group-choice', active && 'is-active')}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    <span className="group-choice-check">{active && <Check size={12} />}</span>
+                    {group.name}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="field-help">还没有自定义词库，单词会直接进入 Inbox。你可以在左侧新建分类。</p>
+          )}
+          <p className="field-help">
+            不论选不选分类，单词都会先放进 <strong>Inbox</strong>；标记掌握后会进入 Done。
+          </p>
+        </div>
+
+        <div className="field-grid">
+          <label className="field">
+            <span className="field-label">
+              笔记 <span className="field-optional">可选</span>
+            </span>
+            <textarea
+              rows={3}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="记下它的意思、搭配，或任何第一印象…"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              遇见它的地方 <span className="field-optional">可选</span>
+            </span>
+            <textarea
+              rows={3}
+              value={context}
+              onChange={(event) => setContext(event.target.value)}
+              placeholder="原句、书名、播客…"
+            />
+          </label>
+        </div>
+
+        <ErrorNote message={error} />
+      </form>
+    </Modal>
+  );
+}
+
+interface GroupDialogProps {
+  open: boolean;
+  mode: 'create' | 'rename';
+  group?: LibraryGroup | null;
+  onClose: () => void;
+  onSubmit: (name: string) => Promise<void>;
+}
+
+export function GroupDialog({ open, mode, group, onClose, onSubmit }: GroupDialogProps) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(mode === 'rename' ? group?.name ?? '' : '');
+    setError('');
+    setSaving(false);
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [open, mode, group]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const clean = name.trim();
+    if (!clean) {
+      setError('给这个词库起个名字吧。');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSubmit(clean);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '操作失败。');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={mode === 'create' ? '新建自定义词库' : '重命名词库'}
+      subtitle={
+        mode === 'create'
+          ? '会自动生成对应的 Inbox 和 Done 两个子库。'
+          : 'Inbox 和 Done 的对应子库会一起改名。'
+      }
+      size="small"
+      icon={<Folder size={19} />}
+      footer={
+        <div className="modal-actions push-right">
+          <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
+            取消
+          </button>
+          <button type="submit" form="group-form" className="primary-button" disabled={saving}>
+            {saving ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
+            {mode === 'create' ? '创建词库' : '保存名称'}
+          </button>
+        </div>
+      }
+    >
+      <form id="group-form" onSubmit={submit}>
+        <label className="field">
+          <span className="field-label">词库名称</span>
+          <input
+            ref={inputRef}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="e.g. 雅思 / 小说 / 工作"
+            maxLength={24}
+          />
+        </label>
+        <p className="field-help">
+          自定义词库是 Inbox 的子集。单词可以同时属于多个分类；标记掌握后会自动出现在对应的 Done 子库。
+        </p>
+        <ErrorNote message={error} />
+      </form>
+    </Modal>
+  );
+}
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = '确认',
+  danger = true,
+  onClose,
+  onConfirm,
+}: ConfirmDialogProps) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setWorking(false);
+      setError('');
+    }
+  }, [open]);
+
+  const confirm = async () => {
+    setWorking(true);
+    setError('');
+    try {
+      await onConfirm();
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '操作失败。');
+      setWorking(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      size="small"
+      icon={<AlertCircle size={19} />}
+      footer={
+        <div className="modal-actions push-right">
+          <button type="button" className="ghost-button" onClick={onClose} disabled={working}>
+            取消
+          </button>
+          <button
+            type="button"
+            className={cn('primary-button', danger && 'danger-button')}
+            onClick={confirm}
+            disabled={working}
+          >
+            {working ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
+            {confirmLabel}
+          </button>
+        </div>
+      }
+    >
+      <p className="confirm-message">{message}</p>
+      <ErrorNote message={error} />
+    </Modal>
+  );
+}
+
+interface SettingsDialogProps {
+  open: boolean;
+  settings: AppSettings;
+  onClose: () => void;
+  onSave: (input: SettingsInput) => Promise<void>;
+}
+
+export function SettingsDialog({ open, settings, onClose, onSave }: SettingsDialogProps) {
+  const [apiKey, setApiKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState(settings.llm.baseUrl);
+  const [model, setModel] = useState(settings.llm.model);
+  const [clearKey, setClearKey] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setApiKey('');
+    setBaseUrl(settings.llm.baseUrl);
+    setModel(settings.llm.model);
+    setClearKey(false);
+    setShowKey(false);
+    setSaving(false);
+    setError('');
+    setSaved(false);
+  }, [open, settings]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setSaved(false);
+    try {
+      await onSave({
+        llm: {
+          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+          baseUrl: baseUrl.trim(),
+          model: model.trim(),
+          ...(clearKey ? { clearApiKey: true } : {}),
+        },
+      });
+      setSaved(true);
+      setApiKey('');
+      setClearKey(false);
+      window.setTimeout(() => onClose(), 450);
+    } catch (caught) {
+      if (caught instanceof ApiError) setError(caught.message);
+      else setError(caught instanceof Error ? caught.message : '保存失败。');
+      setSaving(false);
+    }
+  };
+
+  const keyConfigured = settings.llm.hasApiKey && !clearKey;
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="设置"
+      subtitle="AI 对话使用 DeepSeek（兼容 OpenAI 接口）。"
+      icon={<Sparkles size={19} />}
+      footer={
+        <>
+          <span className="modal-hint">
+            <KeyRound size={12} />
+            Key 仅保存在本机
+          </span>
+          <div className="modal-actions">
+            <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
+              取消
+            </button>
+            <button type="submit" form="settings-form" className="primary-button" disabled={saving}>
+              {saving ? <Loader2 size={16} className="spin" /> : saved ? <Check size={16} /> : <Check size={16} />}
+              {saving ? '保存中…' : saved ? '已保存' : '保存设置'}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <form id="settings-form" onSubmit={submit} className="settings-form">
+        <div className="settings-section">
+          <div className="settings-section-head">
+            <h3>DeepSeek API</h3>
+            <a
+              className="inline-link"
+              href="https://platform.deepseek.com/api_keys"
+              target="_blank"
+              rel="noreferrer"
+            >
+              获取 API Key
+              <ExternalLink size={12} />
+            </a>
+          </div>
+
+          <label className="field">
+            <span className="field-label">
+              API Key
+              {settings.llm.apiKeySource === 'env' && <span className="tag">来自环境变量</span>}
+              {settings.llm.apiKeySource === 'settings' && <span className="tag">已保存</span>}
+            </span>
+            <div className="secret-input">
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(event) => setApiKey(event.target.value)}
+                placeholder={keyConfigured ? '已配置，留空保持不变' : 'sk-...'}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                type="button"
+                className="secret-toggle"
+                onClick={() => setShowKey((value) => !value)}
+                aria-label={showKey ? '隐藏 Key' : '显示 Key'}
+              >
+                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </label>
+
+          {settings.llm.hasApiKey && (
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={clearKey}
+                onChange={(event) => setClearKey(event.target.checked)}
+              />
+              <span>清除本机已保存的 API Key</span>
+            </label>
+          )}
+
+          <div className="field-grid">
+            <label className="field">
+              <span className="field-label">Base URL</span>
+              <input
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                placeholder="https://api.deepseek.com"
+                spellCheck={false}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">模型</span>
+              <input
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder="deepseek-chat"
+                spellCheck={false}
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="settings-note">
+          {isNativeApp ? (
+            <>
+              <p>
+                <strong>数据只保存在这台手机上。</strong>
+                单词、笔记、AI 对话和 API Key 都存在 App 的私有存储中，卸载 App 会一并删除。
+              </p>
+              <p>没有配置 Key 时，查词、发音和笔记依然可用，只有 AI 对话需要它。</p>
+            </>
+          ) : (
+            <>
+              <p>
+                <strong>数据只在这台电脑上。</strong>
+                单词、笔记和词典缓存保存在 <code>data/vnote.json</code>。API Key
+                也保存在本地文件中，请勿把 data 目录分享给别人。
+              </p>
+              <p>没有配置 Key 时，查词、发音和笔记依然可用，只有 AI 对话需要它。</p>
+            </>
+          )}
+        </div>
+
+        <ErrorNote message={error} />
+      </form>
+    </Modal>
+  );
+}
