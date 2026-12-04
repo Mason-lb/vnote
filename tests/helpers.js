@@ -69,6 +69,7 @@ export function makeDictionary(term = 'serendipity', overrides = {}) {
     synonyms: ['chance', 'luck'],
     antonyms: [],
     related: ['serendipitous'],
+    chinese: null,
     fetchedAt: new Date().toISOString(),
     source: 'dictionaryapi.dev+datamuse',
     ...overrides,
@@ -92,8 +93,15 @@ export function createFakeLlmService({
   failAfter = null,
   failWith = null,
   delayMs = 0,
+  completeReply = 'done',
+  failCompleteWith = null,
 } = {}) {
-  const service = { calls: [], aborted: false };
+  const service = { calls: [], completeCalls: [], aborted: false };
+  service.complete = async (params) => {
+    service.completeCalls.push(params);
+    if (failCompleteWith) throw failCompleteWith;
+    return completeReply;
+  };
   service.stream = async function* stream(params) {
     service.calls.push(params);
     const signal = params.signal;
@@ -129,6 +137,7 @@ export async function startTestServer({
   dataDir,
   dictionaryService,
   llmService,
+  fetchImpl,
   env = {},
   distDir,
   logger = silentLogger,
@@ -140,6 +149,7 @@ export async function startTestServer({
     store,
     dictionaryService: dictionaryService ?? createFakeDictionaryService(),
     llmService: llmService ?? createFakeLlmService(),
+    fetchImpl,
     distDir: distDir ?? path.join(dir, 'no-dist'),
     env,
     logger,

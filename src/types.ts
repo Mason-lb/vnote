@@ -26,6 +26,16 @@ export interface PhoneticInfo {
   sourceUrl?: string;
 }
 
+export interface ChineseDefinitionGroup {
+  partOfSpeech: string;
+  definitions: string[];
+}
+
+export interface ChineseInfo {
+  source: 'youdao' | 'deepseek';
+  groups: ChineseDefinitionGroup[];
+}
+
 export interface DictionaryInfo {
   word: string;
   phonetic: string;
@@ -36,8 +46,14 @@ export interface DictionaryInfo {
   synonyms: string[];
   antonyms: string[];
   related: string[];
+  chinese: ChineseInfo | null;
   fetchedAt: string;
   source: string;
+}
+
+export interface TranslateResult {
+  translation: string;
+  source: 'mymemory' | 'deepseek' | 'youdao';
 }
 
 export interface ChatMessage {

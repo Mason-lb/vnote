@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { lookupYoudaoChinese, normalizeChineseInfo } from './chinese.js';
 import {
   arrayOfStrings,
   asString,
@@ -70,6 +71,7 @@ export function normalizeDictionaryInfo(raw) {
     synonyms: uniqueStrings(arrayOfStrings(source.synonyms)),
     antonyms: uniqueStrings(arrayOfStrings(source.antonyms)),
     related: uniqueStrings(arrayOfStrings(source.related)),
+    chinese: normalizeChineseInfo(source.chinese),
     fetchedAt: isoOrNowString(source.fetchedAt),
     source: asString(source.source).trim() || 'dictionaryapi.dev',
   };
@@ -239,12 +241,25 @@ export function createDictionaryService({
     const cleaned = String(term ?? '').trim();
     if (!cleaned) throw new DictionaryError('词条为空，无法查询词典。');
     const cached = await readCache(cleaned);
-    if (cached) return cached;
+    if (cached) {
+      // Self-heal a cache entry written while Youdao was temporarily unavailable.
+      if (!cached.chinese) {
+        const chinese = await lookupYoudaoChinese(cleaned, { fetchImpl });
+        if (chinese) {
+          const healed = { ...cached, chinese };
+          await writeCache(cleaned, healed);
+          return healed;
+        }
+      }
+      return cached;
+    }
     const base = await fetchBaseDictionary(cleaned);
-    const [synonyms, antonyms, related] = await Promise.all([
+    const [synonyms, antonyms, related, chinese] = await Promise.all([
       fetchDatamuse(fetchImpl, 'rel_syn', cleaned),
       fetchDatamuse(fetchImpl, 'rel_ant', cleaned),
       fetchDatamuse(fetchImpl, 'rel_trg', cleaned),
+      // Youdao failures are tolerated: they must never fail enrich.
+      lookupYoudaoChinese(cleaned, { fetchImpl }),
     ]);
     const merged = mergeEnrichment(base, {
       synonyms: synonyms.words,
@@ -252,8 +267,9 @@ export function createDictionaryService({
       related: related.words,
       datamuseOk: synonyms.ok || antonyms.ok || related.ok,
     });
-    await writeCache(cleaned, merged);
-    return merged;
+    const result = { ...merged, chinese: chinese ?? null };
+    await writeCache(cleaned, result);
+    return result;
   }
 
   return { lookup };

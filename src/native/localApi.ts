@@ -13,11 +13,14 @@ import type {
   Counts,
   DictionaryInfo,
   LibraryGroup,
+  TranslateResult,
   WordDetail,
   WordStatus,
   WordSummary,
 } from '../types';
 import { lookupDictionary } from './dictionary';
+import { lookupChineseWithFallback } from './chinese';
+import { translateText } from './translate';
 import { completeChat } from './llm';
 import { buildChatMessages } from './prompt';
 import { loadStoredState, persistStoredState, requestPersistentStorage } from './storage';
@@ -596,7 +599,9 @@ class LocalApi implements VnoteApi {
     });
 
     try {
+      const chinesePromise = lookupChineseWithFallback(term, state.settings.llm).catch(() => null);
       const dictionary = await lookupDictionary(term);
+      dictionary.chinese = await chinesePromise;
       const detail = await this.mutate((current) => {
         const word = requireWord(current, id);
         word.dictionary = dictionary;
@@ -656,6 +661,11 @@ class LocalApi implements VnoteApi {
       }
       return maskSettings(state.settings);
     });
+  }
+
+  async translate(text: string): Promise<TranslateResult> {
+    const state = await this.ensureState();
+    return translateText(text, state.settings.llm);
   }
 
   async streamChat(

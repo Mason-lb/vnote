@@ -31,6 +31,9 @@ import {
 } from './components/Dialogs';
 import { ToastStack, type ToastItem, type ToastKind } from './components/Toast';
 import { LogoMark } from './components/LogoMark';
+import { ReadingView } from './reading/ReadingView';
+import { CaptureDialog } from './components/CaptureDialog';
+import { addCaptureListener, getPendingCapture } from './capture/nativeCapture';
 
 const UI_STORAGE_KEY = 'vnote.ui.v1';
 
@@ -155,6 +158,7 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('created');
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [capture, setCapture] = useState<{ text: string; source?: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -219,7 +223,10 @@ export default function App() {
 
       const savedActive = initialUi.activeTab;
       setActiveTab(
-        savedActive && savedActive !== 'library' && validTabs.some((tab) => tab.id === savedActive)
+        savedActive &&
+          (savedActive === 'library' ||
+            savedActive === 'reading' ||
+            validTabs.some((tab) => tab.id === savedActive))
           ? savedActive
           : 'library',
       );
@@ -287,7 +294,7 @@ export default function App() {
 
   useEffect(() => {
     if (booting || !settings) return;
-    if (activeTab === 'library') return;
+    if (activeTab === 'library' || activeTab === 'reading') return;
     if (!tabs.some((tab) => tab.id === activeTab)) {
       setActiveTab('library');
       return;
@@ -316,6 +323,48 @@ export default function App() {
       // Private browsing or a full quota should not break the notebook.
     }
   }, [tabs, activeTab, activeLibrary, booting, settings]);
+
+  useEffect(() => {
+    if (booting || !settings) return;
+    const params = new URLSearchParams(window.location.search);
+    const text = params.get('capture');
+    if (!text || !text.trim()) return;
+    setCapture({
+      text: text.slice(0, 5000),
+      source: params.get('source') || '浏览器选中内容',
+    });
+    params.delete('capture');
+    params.delete('source');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    );
+  }, [booting, settings]);
+
+  useEffect(() => {
+    if (!isNativeApp) return;
+    let disposed = false;
+    let removeListener: (() => void) | null = null;
+
+    void getPendingCapture().then((text) => {
+      if (!disposed && text) {
+        setCapture({ text, source: 'Android 其他应用' });
+      }
+    });
+    void addCaptureListener((text) => {
+      if (!disposed) setCapture({ text, source: 'Android 其他应用' });
+    }).then((remove) => {
+      if (disposed) remove();
+      else removeListener = remove;
+    });
+
+    return () => {
+      disposed = true;
+      removeListener?.();
+    };
+  }, []);
 
   const openAddDialog = useCallback(() => {
     const parsed = parseLibraryKey(activeLibrary);
@@ -402,6 +451,10 @@ export default function App() {
     let handle: { remove: () => Promise<void> } | null = null;
 
     void CapacitorApp.addListener('backButton', () => {
+      if (capture) {
+        setCapture(null);
+        return;
+      }
       if (dialog) {
         setDialog(null);
         return;
@@ -424,7 +477,7 @@ export default function App() {
       disposed = true;
       void handle?.remove();
     };
-  }, [dialog, sidebarOpen, activeTab]);
+  }, [capture, dialog, sidebarOpen, activeTab]);
 
   const toggleMastered = useCallback(
     async (word: WordSummary) => {
@@ -523,6 +576,39 @@ export default function App() {
     },
     [applyWord, enrichWord, pushToast],
   );
+
+  const quickCaptureWord = useCallback(
+    async (term: string, context: string) => {
+      const result = await api.createWord({ term, groupIds: [], note: '', context });
+      applyWord(result.word);
+      setTabs((current) =>
+        current.some((tab) => tab.id === result.word.id)
+          ? current
+          : [...current, { id: result.word.id, term: result.word.term }],
+      );
+      setActiveTab(result.word.id);
+      setSidebarOpen(false);
+      setCapture(null);
+      pushToast(
+        result.created
+          ? `「${result.word.term}」已加入 Inbox，正在获取释义…`
+          : `「${result.word.term}」已经在笔记本里，已为你打开。`,
+        'success',
+      );
+      if (!result.word.dictionary) void enrichWord(result.word.id);
+    },
+    [applyWord, enrichWord, pushToast],
+  );
+
+  const translateText = useCallback(async (text: string) => {
+    const result = await api.translate(text);
+    return result.translation;
+  }, []);
+
+  const openReading = useCallback(() => {
+    setActiveTab('reading');
+    setSidebarOpen(false);
+  }, []);
 
   const createGroup = useCallback(
     async (name: string) => {
@@ -636,7 +722,7 @@ export default function App() {
     );
   }
 
-  const isWordTab = activeTab !== 'library';
+  const isWordTab = activeTab !== 'library' && activeTab !== 'reading';
   const activeWord = isWordTab ? details[activeTab] ?? null : null;
   const activeWordError = isWordTab ? detailErrors[activeTab] ?? '' : '';
   const activeWordLoading = isWordTab && !activeWord && !activeWordError;
@@ -647,10 +733,12 @@ export default function App() {
         groups={groups}
         words={words}
         activeLibrary={activeLibrary}
+        readingActive={activeTab === 'reading'}
         expandedGroups={expandedGroups}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onSelectLibrary={selectLibrary}
+        onOpenReading={openReading}
         onToggleGroup={(groupId) =>
           setExpandedGroups((current) => {
             const next = new Set(current);
@@ -684,6 +772,7 @@ export default function App() {
           }}
           onClose={closeTab}
           onOpenLibrary={() => setActiveTab('library')}
+          onOpenReading={openReading}
           onAddWord={openAddDialog}
           onOpenSidebar={() => setSidebarOpen(true)}
         />
@@ -713,6 +802,12 @@ export default function App() {
               if (activeWord) setDialog({ type: 'clear-chat', word: activeWord });
             }}
             onBack={() => setActiveTab('library')}
+          />
+        ) : activeTab === 'reading' ? (
+          <ReadingView
+            onAddWord={quickCaptureWord}
+            onTranslate={translateText}
+            onToast={pushToast}
           />
         ) : (
           <LibraryView
@@ -801,6 +896,15 @@ export default function App() {
         onConfirm={async () => {
           if (dialog?.type === 'clear-chat') await clearChat(dialog.word);
         }}
+      />
+
+      <CaptureDialog
+        open={Boolean(capture)}
+        initialText={capture?.text ?? ''}
+        source={capture?.source}
+        onClose={() => setCapture(null)}
+        onTranslate={translateText}
+        onAddWord={quickCaptureWord}
       />
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

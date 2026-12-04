@@ -2,6 +2,7 @@ import {
   AlertCircle,
   BookOpen,
   ExternalLink,
+  Languages,
   Loader2,
   RefreshCw,
   Sparkles,
@@ -119,6 +120,28 @@ export function DictionaryPanel({ word, onEnrich }: DictionaryPanelProps) {
             <div className="inline-alert">
               <AlertCircle size={14} />
               {word.dictionaryError || '刷新失败，显示的是上次获取的内容。'}
+            </div>
+          )}
+
+          {dictionary.chinese && dictionary.chinese.groups.length > 0 && (
+            <div className="chinese-definitions">
+              <div className="chinese-head">
+                <Languages size={14} />
+                <span>中文释义</span>
+                <span className="chinese-source">
+                  {dictionary.chinese.source === 'youdao' ? '有道词典' : 'AI 翻译'}
+                </span>
+              </div>
+              {dictionary.chinese.groups.map((group, groupIndex) => (
+                <div className="chinese-group" key={`${group.partOfSpeech}-${groupIndex}`}>
+                  {group.partOfSpeech && <span className="chinese-pos">{group.partOfSpeech}</span>}
+                  <ul>
+                    {group.definitions.map((definition) => (
+                      <li key={definition}>{definition}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           )}
 

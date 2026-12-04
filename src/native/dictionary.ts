@@ -84,6 +84,7 @@ function normalizeEntry(raw: unknown, term: string): DictionaryInfo {
     synonyms: uniqueStrings(stringArray(source.synonyms)),
     antonyms: uniqueStrings(stringArray(source.antonyms)),
     related: [],
+    chinese: null,
     fetchedAt: new Date().toISOString(),
     source: 'dictionaryapi.dev',
   };

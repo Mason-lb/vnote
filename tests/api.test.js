@@ -23,7 +23,7 @@ afterEach(async () => {
 test('GET /api/health returns the documented payload', async () => {
   const response = await ctx.get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.0.0' });
+  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.1.0' });
 });
 
 test('GET /api/state starts empty with masked default settings', async () => {
@@ -117,10 +117,24 @@ test('words: create, validation, case-insensitive dedupe and group merge', async
   assert.equal(duplicate.data.created, false);
   assert.equal(duplicate.data.word.id, word.id);
 
-  const merged = await ctx.post('/api/words', { term: 'SERENDIPITY', groupIds: [group.id] });
+  const merged = await ctx.post('/api/words', {
+    term: 'SERENDIPITY',
+    groupIds: [group.id],
+    note: 'second note',
+    context: 'second context',
+  });
   assert.equal(merged.status, 200);
   assert.equal(merged.data.created, false);
   assert.deepEqual(merged.data.word.groupIds, [group.id]);
+  // New note/context text from the add dialog is appended, never dropped.
+  assert.equal(merged.data.word.note, 'from a novel, p.42\n\nsecond note');
+  assert.equal(
+    merged.data.word.context,
+    'A fortunate stroke of serendipity.\n\nsecond context',
+  );
+  // Re-sending the same note/context is a no-op (only genuinely new text is added).
+  const repeat = await ctx.post('/api/words', { term: 'serendipity', note: 'second note' });
+  assert.equal(repeat.data.word.note, 'from a novel, p.42\n\nsecond note');
 
   for (const badBody of [{}, { term: '' }, { term: '   ' }, { term: 7 }, { term: 'x'.repeat(81) }]) {
     assert.equal((await ctx.post('/api/words', badBody)).status, 400, JSON.stringify(badBody));

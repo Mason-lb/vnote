@@ -1,7 +1,7 @@
 {
   "name": "vnote",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "vnote — a vocabulary notebook for words you meet in the wild",
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "@capacitor/status-bar": "^7.0.4",
     "dompurify": "^3.5.1",
     "express": "^4.22.3",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.87.0",
     "marked": "^18.4.0",
     "react": "^19.1.10",

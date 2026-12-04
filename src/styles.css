@@ -1684,6 +1684,64 @@ a {
 
 /* Dictionary */
 
+.chinese-definitions {
+  padding: 12px 14px 8px;
+  margin-bottom: 13px;
+  border-radius: 9px;
+  background: rgba(227, 178, 60, 0.09);
+  border: 1px solid rgba(184, 137, 30, 0.14);
+}
+
+.chinese-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--gold-deep);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.chinese-source {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 400;
+  color: var(--muted-soft);
+  letter-spacing: 0.03em;
+}
+
+.chinese-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.chinese-pos {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--green-deep);
+  flex-shrink: 0;
+  width: 30px;
+}
+
+.chinese-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.chinese-group li {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
 .dictionary-phonetics {
   display: flex;
   align-items: center;

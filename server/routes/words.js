@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../http.js';
+import { lookupChineseWithLlm } from '../chinese.js';
 import {
   createWord,
   findWordById,
@@ -9,6 +10,7 @@ import {
   WORD_STATUSES,
 } from '../model.js';
 import { toDetail } from '../projections.js';
+import { resolveApiKey } from '../settings.js';
 import { asText, hasOwn, isPlainObject, nowIso } from '../util.js';
 import { validateString, validateTerm } from '../validation.js';
 
@@ -16,7 +18,7 @@ function notFound(res) {
   return res.status(404).json({ error: '词条不存在', code: 'not_found' });
 }
 
-export function createWordsRouter({ store, dictionaryService }) {
+export function createWordsRouter({ store, dictionaryService, llmService, env }) {
   const router = Router();
 
   router.get('/words/:id', (req, res) => {
@@ -194,8 +196,21 @@ export function createWordsRouter({ store, dictionaryService }) {
       word.dictionaryStatus = 'loading';
       word.dictionaryError = '';
       try {
-        const dictionary = await dictionaryService.lookup(word.term);
-        word.dictionary = dictionary;
+        let dictionary = await dictionaryService.lookup(word.term);
+        // Youdao misses are filled by DeepSeek, but only when a key is configured.
+        // Both Chinese fallbacks are best-effort and never fail the enrich request.
+        const apiKey = resolveApiKey(state.settings, env);
+        if (!dictionary.chinese && apiKey) {
+          const chinese = await lookupChineseWithLlm({
+            term: word.term,
+            llmService,
+            apiKey,
+            baseUrl: state.settings.llm.baseUrl,
+            model: state.settings.llm.model,
+          });
+          if (chinese) dictionary = { ...dictionary, chinese };
+        }
+        word.dictionary = { ...dictionary, chinese: dictionary.chinese ?? null };
         word.dictionaryStatus = 'ready';
         word.dictionaryError = '';
         touchWord(word);

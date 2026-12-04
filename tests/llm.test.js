@@ -164,6 +164,115 @@ test('an upstream error frame becomes an LlmError after prior deltas', async () 
   }
 });
 
+test('createLlmService.complete posts stream:false and returns the content', async () => {
+  let captured = null;
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      captured = { url: req.url, headers: req.headers, body: JSON.parse(body) };
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: '  译文  ' } }] }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const service = createLlmService();
+    const content = await service.complete({
+      apiKey: 'sk-test-key',
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      model: 'deepseek-chat',
+      messages: [{ role: 'user', content: 'hello' }],
+    });
+    assert.equal(content, '译文');
+    assert.equal(captured.url, '/v1/chat/completions');
+    assert.equal(captured.headers.authorization, 'Bearer sk-test-key');
+    assert.deepEqual(captured.body, {
+      model: 'deepseek-chat',
+      messages: [{ role: 'user', content: 'hello' }],
+      stream: false,
+      temperature: 0.7,
+    });
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('createLlmService.complete surfaces upstream errors without leaking the key', async () => {
+  const server = http.createServer((req, res) => {
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'invalid key' } }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const service = createLlmService();
+    let caught = null;
+    try {
+      await service.complete({
+        apiKey: 'sk-secret-key',
+        baseUrl: `http://127.0.0.1:${port}`,
+        model: 'deepseek-chat',
+        messages: [],
+      });
+    } catch (error) {
+      caught = error;
+    }
+    assert.ok(caught);
+    assert.equal(caught.name, 'LlmError');
+    assert.match(caught.message, /HTTP 500/);
+    assert.ok(!caught.message.includes('sk-secret-key'));
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('createLlmService.complete rejects empty replies and JSON error bodies', async () => {
+  let mode = 'empty';
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    if (mode === 'empty') {
+      res.end(JSON.stringify({ choices: [{ message: { content: '   ' } }] }));
+    } else {
+      res.end(JSON.stringify({ error: { message: 'quota exceeded' } }));
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const service = createLlmService();
+    await assert.rejects(
+      () =>
+        service.complete({
+          apiKey: 'sk-test',
+          baseUrl: `http://127.0.0.1:${port}`,
+          model: 'deepseek-chat',
+          messages: [],
+        }),
+      /没有返回内容/,
+    );
+    mode = 'error';
+    await assert.rejects(
+      () =>
+        service.complete({
+          apiKey: 'sk-test',
+          baseUrl: `http://127.0.0.1:${port}`,
+          model: 'deepseek-chat',
+          messages: [],
+        }),
+      /quota exceeded/,
+    );
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('client aborts surface as AbortError and stop reading the stream', async () => {
   const upstream = await startFakeUpstream({ chunks: ['a', 'b', 'c'], delayMs: 150 });
   try {

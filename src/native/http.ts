@@ -59,12 +59,7 @@ export async function requestJson<T>({
       };
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') throw error;
-      throw new ApiError(
-        '无法连接网络，请检查手机网络后重试。',
-        0,
-        'network_error',
-        error,
-      );
+      throw new ApiError('无法连接网络，请检查手机网络后重试。', 0, 'network_error', error);
     }
   }
 
@@ -85,6 +80,70 @@ export async function requestJson<T>({
     return {
       status: response.status,
       data: parseMaybeJson<T>(text),
+      headers: Object.fromEntries(response.headers.entries()),
+    };
+  } catch (error) {
+    if ((error as Error)?.name === 'AbortError') {
+      throw new ApiError('请求超时，请稍后重试。', 0, 'timeout');
+    }
+    throw new ApiError('无法连接网络，请检查网络后重试。', 0, 'network_error', error);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export interface TextRequestOptions {
+  url: string;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+export interface TextResponse {
+  status: number;
+  text: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * Fetch a remote text document (RSS / HTML). On Android it uses native HTTP to
+ * avoid WebView CORS restrictions. In the browser, callers should go through the
+ * local `/api/proxy` endpoint; this direct fallback is only for completeness.
+ */
+export async function requestText({
+  url,
+  headers = {},
+  timeoutMs = 25_000,
+}: TextRequestOptions): Promise<TextResponse> {
+  if (isNativeApp) {
+    try {
+      const response = await CapacitorHttp.request({
+        url,
+        method: 'GET',
+        headers: {
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          ...headers,
+        },
+        connectTimeout: Math.min(timeoutMs, 15_000),
+        readTimeout: timeoutMs,
+        responseType: 'text',
+      });
+      return {
+        status: response.status,
+        text: typeof response.data === 'string' ? response.data : JSON.stringify(response.data),
+        headers: (response.headers ?? {}) as Record<string, string>,
+      };
+    } catch (error) {
+      throw new ApiError('无法连接网络，请检查手机网络后重试。', 0, 'network_error', error);
+    }
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    return {
+      status: response.status,
+      text: await response.text(),
       headers: Object.fromEntries(response.headers.entries()),
     };
   } catch (error) {

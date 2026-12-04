@@ -169,5 +169,58 @@ export function createLlmService({ fetchImpl = globalThis.fetch, timeoutMs = 90_
         throw mapStreamError(error, { signal, timeoutSignal });
       }
     },
+
+    /** Non-streaming chat completion used by translation / Chinese fallbacks. */
+    async complete({ apiKey, baseUrl, model, messages, temperature = 0.7, signal }) {
+      const url = chatCompletionsUrl(baseUrl);
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
+      const combined = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
+      let response;
+      try {
+        response = await fetchImpl(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({ model, messages, stream: false, temperature }),
+          signal: combined,
+        });
+      } catch (error) {
+        throw mapStreamError(error, { signal, timeoutSignal });
+      }
+
+      if (!response.ok) {
+        let detail = '';
+        try {
+          detail = (await response.text()).replace(/\s+/g, ' ').trim().slice(0, 300);
+        } catch {
+          detail = '';
+        }
+        const suffix = detail ? `：${detail}` : '';
+        throw new LlmError(`DeepSeek 服务返回错误（HTTP ${response.status}）${suffix}`, {
+          status: response.status,
+        });
+      }
+
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new LlmError('无法解析 DeepSeek 服务的响应。');
+      }
+      if (isPlainObject(payload?.error)) {
+        throw new LlmError(
+          `DeepSeek 服务返回错误：${asString(payload.error.message) || '未知错误'}`,
+        );
+      }
+      const content = payload?.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new LlmError('DeepSeek 没有返回内容，请稍后重试。');
+      }
+      return content.trim();
+    },
   };
 }

@@ -37,6 +37,26 @@ const apiEntry = {
   sourceUrls: ['https://en.wiktionary.org/wiki/serendipity'],
 };
 
+const youdaoPayload = {
+  ec: {
+    word: [
+      {
+        trs: [
+          {
+            tr: [
+              {
+                l: {
+                  i: ['n. 意外发现美好事物的运气，机缘巧合', 'vt. 偶然发现'],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+};
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -47,11 +67,16 @@ function jsonResponse(data, status = 200) {
 function createFetchStub({
   dictionary = { status: 200, data: [apiEntry] },
   datamuse = {},
+  youdao = { status: 200, data: youdaoPayload },
 } = {}) {
   const calls = [];
   const fetchImpl = async (url) => {
     const target = String(url);
     calls.push(target);
+    if (target.includes('dict.youdao.com')) {
+      if (youdao.error) throw new Error('youdao down');
+      return jsonResponse(youdao.data, youdao.status);
+    }
     if (target.includes('dictionaryapi.dev')) {
       if (dictionary.error) throw new Error('network down');
       if (dictionary.raw) return dictionary.raw();
@@ -94,6 +119,11 @@ test('lookup normalizes dictionaryapi.dev and enriches with Datamuse', async () 
     assert.deepEqual(result.antonyms, ['misfortune']);
     assert.deepEqual(result.related, ['serendipitous']);
     assert.equal(result.source, 'dictionaryapi.dev+datamuse');
+    assert.equal(result.chinese.source, 'youdao');
+    assert.deepEqual(result.chinese.groups, [
+      { partOfSpeech: 'n.', definitions: ['意外发现美好事物的运气，机缘巧合'] },
+      { partOfSpeech: 'vt.', definitions: ['偶然发现'] },
+    ]);
     assert.ok(!Number.isNaN(Date.parse(result.fetchedAt)));
     for (const key of ['phonetics', 'meanings', 'sourceUrls', 'synonyms', 'antonyms', 'related']) {
       assert.ok(Array.isArray(result[key]), `${key} must always be an array`);
@@ -179,7 +209,7 @@ test('disk cache expires after the 30-day TTL boundary', async () => {
 
     await service.lookup('serendipity');
     const afterFirst = calls.length;
-    assert.equal(afterFirst, 4, 'one dictionary call + three Datamuse calls');
+    assert.equal(afterFirst, 5, 'dictionary + three Datamuse + Youdao');
 
     clock += 500;
     await service.lookup('serendipity');
@@ -187,7 +217,7 @@ test('disk cache expires after the 30-day TTL boundary', async () => {
 
     clock += 1_000;
     await service.lookup('serendipity');
-    assert.equal(calls.length, afterFirst + 4, 'expired cache is refetched');
+    assert.equal(calls.length, afterFirst + 5, 'expired cache is refetched');
   } finally {
     await removeTempDir(dir);
   }
@@ -203,6 +233,7 @@ test('normalizeDictionaryInfo is defensive about missing fields', () => {
   assert.deepEqual(empty.antonyms, []);
   assert.deepEqual(empty.related, []);
   assert.deepEqual(empty.sourceUrls, []);
+  assert.equal(empty.chinese, null);
 
   const partial = normalizeDictionaryInfo({
     word: 'lucid',

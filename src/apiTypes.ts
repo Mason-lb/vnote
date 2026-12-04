@@ -3,6 +3,7 @@ import type {
   AppSettings,
   ChatStreamEvent,
   LibraryGroup,
+  TranslateResult,
   WordDetail,
 } from './types';
 
@@ -51,5 +52,6 @@ export interface VnoteApi {
   clearChat(id: string): Promise<WordDetail>;
 
   updateSettings(input: SettingsInput): Promise<AppSettings>;
+  translate(text: string): Promise<TranslateResult>;
   streamChat(wordId: string, message: string, options: ChatStreamOptions): Promise<void>;
 }

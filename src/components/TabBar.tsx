@@ -1,4 +1,4 @@
-import { BookOpen, Menu, Plus, X } from 'lucide-react';
+import { BookOpen, Menu, Newspaper, Plus, X } from 'lucide-react';
 import type { WordTab } from '../types';
 import { cn } from '../utils';
 
@@ -8,6 +8,7 @@ interface TabBarProps {
   onActivate: (tabId: string) => void;
   onClose: (tabId: string) => void;
   onOpenLibrary: () => void;
+  onOpenReading: () => void;
   onAddWord: () => void;
   onOpenSidebar: () => void;
 }
@@ -18,6 +19,7 @@ export function TabBar({
   onActivate,
   onClose,
   onOpenLibrary,
+  onOpenReading,
   onAddWord,
   onOpenSidebar,
 }: TabBarProps) {
@@ -42,6 +44,17 @@ export function TabBar({
         >
           <BookOpen size={14} />
           <span>词库</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'reading'}
+          className={cn('tab', 'tab-library', activeTab === 'reading' && 'is-active')}
+          onClick={onOpenReading}
+        >
+          <Newspaper size={14} />
+          <span>阅读</span>
         </button>
 
         {tabs.map((tab) => (

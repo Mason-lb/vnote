@@ -11,6 +11,7 @@ import type {
   AppState,
   ChatStreamEvent,
   LibraryGroup,
+  TranslateResult,
   WordDetail,
 } from './types';
 
@@ -116,6 +117,13 @@ export function createHttpApi(): VnoteApi {
       return request<AppSettings>('/settings', {
         method: 'PUT',
         body: jsonBody(input),
+      });
+    },
+
+    translate(text: string): Promise<TranslateResult> {
+      return request<TranslateResult>('/translate', {
+        method: 'POST',
+        body: jsonBody({ text }),
       });
     },
 

@@ -112,11 +112,17 @@ Normalized from dictionaryapi.dev, optionally enriched by Datamuse:
   "synonyms": ["chance", "luck"],
   "antonyms": [],
   "related": ["serendipitous", "fluke"],
+  "chinese": {
+    "source": "youdao",
+    "groups": [
+      { "partOfSpeech": "n.", "definitions": ["意外发现美好事物的运气，机缘巧合"] }
+    ]
+  },
   "fetchedAt": "2026-01-01T00:00:00.000Z",
   "source": "dictionaryapi.dev+datamuse"
 }
 ```
-All arrays always present (may be empty). Normalize fields defensively; dictionaryapi.dev may omit them.
+All arrays always present (may be empty). `chinese` is always present, `null` when Youdao/DeepSeek could not provide Chinese definitions. Normalize fields defensively; dictionaryapi.dev may omit them.
 
 ### AppSettings (never return the raw key)
 ```json
@@ -215,6 +221,17 @@ All arrays always present (may be empty). Normalize fields defensively; dictiona
   - Validate `baseUrl` starts with `http://` or `https://`; model non-empty if supplied.
   - Return masked `AppSettings`.
   - Persist. Never include apiKey in any response.
+
+### Translation
+`POST /api/translate` body `{ "text": "The quick brown fox…" }` (1–2000 chars) → `{ "translation": "…", "source": "mymemory" | "deepseek" }`.
+- MyMemory first; DeepSeek fallback only when an API key is configured; 502 `translate_failed` when both fail.
+- Used by the reader/capture dialogs for phrases.
+
+### Reading proxy
+`GET /api/proxy?url=<encoded>` → remote text (HTML/RSS/Atom/plain text) with upstream content-type preserved.
+- http/https only, 2 MB cap, 25s timeout, private/loopback hosts blocked; JSON errors only.
+- Required so the browser can fetch RSS/article pages and parse them client-side; the Android APK uses native HTTP directly.
+- Books and cached articles are stored in the client's IndexedDB (`vnote-reading`), not in `data/vnote.json`.
 
 ### Export (small, useful)
 `GET /api/export` → attachment JSON of full data (`Content-Disposition: attachment; filename="vnote-backup-YYYY-MM-DD.json"`) with all words including notes/chat/dictionary and groups. API key **must not** be exported.

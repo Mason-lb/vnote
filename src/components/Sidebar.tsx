@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Folder,
   Inbox,
+  Newspaper,
   Pencil,
   Plus,
   Settings,
@@ -20,10 +21,12 @@ interface SidebarProps {
   groups: LibraryGroup[];
   words: WordSummary[];
   activeLibrary: LibraryKey;
+  readingActive: boolean;
   expandedGroups: Set<string>;
   open: boolean;
   onClose: () => void;
   onSelectLibrary: (key: LibraryKey) => void;
+  onOpenReading: () => void;
   onToggleGroup: (groupId: string) => void;
   onNewGroup: () => void;
   onAddWord: () => void;
@@ -59,10 +62,12 @@ export function Sidebar({
   groups,
   words,
   activeLibrary,
+  readingActive,
   expandedGroups,
   open,
   onClose,
   onSelectLibrary,
+  onOpenReading,
   onToggleGroup,
   onNewGroup,
   onAddWord,
@@ -109,6 +114,18 @@ export function Sidebar({
             </span>
             <span className="nav-label">全部单词</span>
             <span className="nav-count">{allCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={cn('nav-item', readingActive && 'is-active')}
+            onClick={onOpenReading}
+          >
+            <span className="nav-icon">
+              <Newspaper size={17} />
+            </span>
+            <span className="nav-label">阅读与书库</span>
+            <span className="nav-count">R</span>
           </button>
         </div>
 

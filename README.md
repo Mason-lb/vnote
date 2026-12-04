@@ -2,7 +2,7 @@
 
 > 用中积累，不专门背单词。
 
-vnote 是一本**为「阅读中遇见的词」准备的单词笔记本**。遇到生词时随手记下来，它会自动帮你查音标、释义、例句和同义词；你可以写自己的笔记，标记掌握，也可以随时叫 AI 一起把这个词弄懂。
+vnote 是一本**为「阅读中遇见的词」准备的单词笔记本**。你可以导入自己的书、拉取最新的英文文章，在阅读时选中单词直接翻译或收进 Inbox；每个词都有词典释义、中文解释、发音、自由笔记和 AI 学习搭档。
 
 现在有两个版本：
 
@@ -13,37 +13,65 @@ vnote 是一本**为「阅读中遇见的词」准备的单词笔记本**。遇�
 
 ## 功能
 
+### 词库
+
 - **记录单词**：输入单词即可收进笔记本；可选放进一个或多个自定义词库，附上第一印象和遇见它的原句。
 - **Inbox / Done 双库**
-  - `Inbox`：还在学习中的词。
-  - `Done`：已经掌握的词。
-  - **自定义词库**是 Inbox 的子集，每个自定义词库都会自动拥有平行的 Inbox 和 Done 两个视图。因此在「雅思」里掌握的词会同时出现在 `Done` 和「雅思 · Done」里。
+  - `Inbox`：还在学习中的词；`Done`：已经掌握的词。
+  - **自定义词库**是 Inbox 的子集，每个自定义词库都会自动拥有平行的 Inbox 和 Done 两个视图。在「雅思」里掌握的词会同时出现在 `Done` 和「雅思 · Done」里。
   - 一个词可以同时属于多个自定义词库；删除词库不会删掉里面的词。
 - **单词标签页**：每个点开的单词都是一个独立标签页，可以来回切换、关闭、刷新后恢复。
-- **网络词典**：自动从 dictionaryapi.dev 拉取释义、音标、例句，并用 Datamuse 补充近义词、反义词和联想词；结果随单词保存，断网时也能回看。
+- **网络词典**：自动从 dictionaryapi.dev 拉取音标、英文释义、例句，用 Datamuse 补充近义词、反义词和联想词，并用有道词典补上**中文释义**；Youdao 没有结果且配置了 DeepSeek Key 时，用 AI 生成中文释义。
 - **发音**：美式 / 英式发音按钮，优先播放词典音频，失败时回退到系统语音合成。
 - **自由笔记**：每个词都有笔记区（自动保存）和「遇见它的地方」语境区。
-- **AI 学习搭档**：接入 DeepSeek（兼容 OpenAI 接口），默认模型 `deepseek-chat`。AI 会结合这个词的词典释义和你的笔记回答；对话随词保存。
-- **本地优先**：单词、笔记、对话和 API Key 都只保存在本机，不需要账号、不上云。
+- **AI 学习搭档**：接入 DeepSeek（兼容 OpenAI 接口），默认模型 `deepseek-chat`。AI 会结合词典释义和你的笔记回答；对话随词保存。
 
-![单词详情](docs/screenshots/word-detail.png)
+### 阅读空间
 
-![AI 对话](docs/screenshots/chat.png)
+- **导入书籍**：支持 **EPUB** 和 **TXT**；保留 EPUB 章节结构，TXT 自动识别「第 X 章 / Chapter N」或按长度分节。阅读进度（章节 + 滚动位置）自动保存。
+- **最新英文文章**：内置 4 个可访问的 RSS 源：
+  - NPR World/Top
+  - ScienceDaily
+  - Phys.org
+  - Ars Technica
+- **缓存**：刷新后文章正文缓存在本机 IndexedDB，离线也能回看；支持手动删除。
+- **自定义 RSS**：在「阅读 → 管理源」中添加自己的 RSS 地址。
+- **阅读中取词**：在书或文章里选中英文，浮出工具条：
+  - **翻译**：中文翻译（MyMemory，失败时有 Key 可走 DeepSeek）
+  - **Inbox**：直接把这个词加入词库，自动获取中英文释义
+- **阅读设置**：字号调整、章节切换、原文链接、进度显示。
+
+### 中文释义
+
+- 英文释义来自 dictionaryapi.dev；中文释义优先来自有道词典，失败时用 DeepSeek 兜底。
+- 旧单词如果之前没有中文释义，打开后点「刷新」即可补上。
+
+### App 之外取词
+
+- **Android 系统级**：在其他 App（包括浏览器）里选中英文，通过系统「分享」或「处理文本」菜单选择 **vnote**，会打开取词确认框，可以翻译或加入 Inbox。
+- **Chrome / Edge 扩展**：选中网页文字，浮出 **vnote** 按钮或右键选择「vnote：翻译 / 加入 Inbox」，会打开本机 vnote 的取词确认框。扩展在 [`browser-extension/`](browser-extension/) 目录。
+
+![阅读文章](docs/screenshots/reading-articles.png)
+
+![阅读中选词](docs/screenshots/reading-selection.png)
+
+![中文释义](docs/screenshots/chinese-definitions.png)
 
 ## Android APK（推荐手机使用）
 
 ### 直接安装
 
-仓库根目录已经构建好 **`vnote.apk`**（signed release，约 3.5 MB）。
+仓库根目录是构建好的 **`vnote.apk`**（signed release，版本 1.1.0，约 3–4 MB）。
 
-1. 把 `vnote.apk` 传到 Android 手机（微信文件传输、数据线、网盘均可）。
+1. 把 `vnote.apk` 传到 Android 手机（文件传输、网盘均可）。
 2. 在手机上点开 APK，允许「安装未知来源应用」。
 3. 安装完成，桌面出现 **vnote** 图标。
 
 - 支持 Android 6.0+（minSdk 23），targetSdk 35。
-- 独立运行，不需要电脑；查词典、发音、AI 对话需要手机联网。
-- 手机数据保存在 App 私有存储中，**卸载 App 会一并删除**。电脑网页版的数据和手机数据互相独立。
-- 手机端 AI 回复使用原生 HTTP 一次返回（WebView 不便使用流式响应）；电脑网页版仍是流式输出。
+- 独立运行，不需要电脑；查词、发音、AI 对话、文章抓取需要手机联网。
+- 手机数据（单词、笔记、对话、书籍、文章、API Key）保存在 App 私有存储中，**卸载 App 会一并删除**。电脑网页版与手机数据互相独立。
+- 手机端 AI 回复使用原生 HTTP 一次返回；电脑网页版为流式输出。
+- 系统取词：选中文字 → 系统「分享」→ vnote，或从文本选择菜单选择 vnote（取决于 App 是否支持 Process Text）。
 
 ### 重新构建 APK
 
@@ -56,7 +84,16 @@ npm run apk
 
 构建需要：JDK 21（带 `jlink`）和 Android SDK Platform 35 / Build-Tools 35。本机环境已安装；脚本会自动读取 `JAVA_HOME` 或 `~/.jdks/jdk-21*`，以及 `%LOCALAPPDATA%\Android\Sdk`。
 
-签名文件在 `android/keystore/vnote-release.jks`，密码配置在 `android/keystore.properties`。如果要发布后续版本，请保留这两个文件；丢失后就无法覆盖安装同一应用。
+签名文件在 `android/keystore/vnote-release.jks`，密码配置在 `android/keystore.properties`。要发布后续版本请保留这两个文件；丢失后无法覆盖安装同一应用。
+
+## 浏览器扩展安装
+
+1. 先启动网页版（`start-vnote.cmd` 或 `npm start`），确认 <http://127.0.0.1:8787> 可访问。
+2. 打开 `chrome://extensions`（Edge 为 `edge://extensions`），开启「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择项目里的 `browser-extension/` 目录。
+4. 选中网页里的英文，点击浮出的 `vnote` 按钮，或右键选择「vnote：翻译 / 加入 Inbox」。
+
+扩展只跳转到本机 vnote，不向第三方发送数据。详细说明见 [`browser-extension/README.md`](browser-extension/README.md)。
 
 ## 网页版快速开始
 
@@ -85,7 +122,7 @@ npm run dev
 ### 测试
 
 ```bash
-npm test        # 后端 44 项离线测试
+npm test        # 后端 73 项离线测试
 npm run build   # 类型检查 + 前端构建
 npm run check   # 以上全部
 ```
@@ -96,53 +133,60 @@ npm run check   # 以上全部
 2. 填入 DeepSeek API Key（在 <https://platform.deepseek.com/api_keys> 获取），Base URL 默认 `https://api.deepseek.com`，模型默认 `deepseek-chat`。
 3. 保存后即可在任意单词的右侧和 AI 对话。
 
-不填 Key 也可以查词、发音、写笔记、管理词库，只是不能使用 AI 对话。Key 不会上传到 vnote 的服务器：
-- 网页版：保存在本机 `data/vnote.json`，也可用环境变量 `DEEPSEEK_API_KEY` 提供。
-- APK：保存在手机 App 的私有存储中。
+不填 Key 也可以查词、中文（有道）、发音、写笔记、管理词库、阅读和翻译（MyMemory），只是 AI 对话和中文释义的 AI 兜底不可用。
+
+Key 只保存在本机：
+- 网页版：`data/vnote.json`，也可用环境变量 `DEEPSEEK_API_KEY` 提供。
+- APK：手机 App 私有存储。
 
 ## 使用说明
 
-- 按 `N` 或点击「记录一个词」添加单词。
-- 按 `/` 聚焦搜索框；`Esc` 关闭弹窗 / 收起手机端侧栏。
-- 在词库里点击单词左侧的圆圈可直接标记掌握；打开单词后也可以「标记已掌握 / 放回 Inbox」。
-- 笔记停止输入约 0.8 秒后自动保存，切换单词或关闭标签页时也会保存。
-- 每个单词标签页可以单独关闭；刷新后恢复上次打开的词和词库。
-- 手机 / 窄屏下侧栏通过左上角菜单按钮打开；Android 返回键依次关闭弹窗、侧栏、回到词库，再按一次退出。
+- 按 `N` 或点击「记录一个词」添加单词；按 `/` 搜索；`Esc` 关闭弹窗。
+- 在词库里点击单词左侧的圆圈标记掌握；打开单词后也可以「标记已掌握 / 放回 Inbox」。
+- 笔记停止输入约 0.8 秒后自动保存。
+- 阅读空间：侧栏「阅读与书库」→ 文章/书库 → 导入书或刷新文章 → 打开文章/书籍 → 选中单词。
+- 阅读器支持字号调整和章节切换；书籍进度自动保存。
+- Android 返回键依次关闭弹窗、侧栏、回到词库，再按一次退出。
 
 ## 数据与备份
 
 ### 网页版
 
-- 主数据文件：`data/vnote.json`
+- 单词主数据：`data/vnote.json`
 - 词典缓存：`data/cache/dictionary/`
-- 备份：直接复制整个 `data/` 目录；也可以访问 `GET /api/export` 下载一份完整 JSON（不含 API Key）。
+- 书籍与文章缓存：浏览器 IndexedDB（`vnote-reading`），不进入 `data/`
+- 备份：复制整个 `data/`；`GET /api/export` 可下载单词数据 JSON（不含 API Key，也不含书籍/文章）
 - 服务默认只绑定 `127.0.0.1`，不对外网开放。
-- 如果数据文件损坏，服务会把它备份成 `vnote.corrupt-<时间>.json`，然后以空数据启动，不会静默删除原文件。
 
 ### APK
 
-- 数据在 App 的 IndexedDB 私有存储中，路径由 Android 管理，普通文件管理器看不到。
-- 目前还没有手机端导出 / 导入；后续可加备份、分享和同步。
+- 单词、笔记、对话、书籍、文章、API Key 都在 App 私有存储中。
+- 目前没有手机端导出/导入；卸载 App 会删除全部手机数据。
 
 ## 技术栈 / 结构
 
-- 前端：React 19 + TypeScript + Vite，自绘 CSS（无 UI 框架）
+- 前端：React 19 + TypeScript + Vite，自绘 CSS
 - 网页后端：Node.js + Express 4，JSON 原子持久化
-- Android：Capacitor 7 + 原生 HTTP（绕开 WebView 跨域）+ IndexedDB
-- 词典：dictionaryapi.dev + Datamuse
-- 发音：词典音频 + 有道词典音频回退 + 系统语音合成
-- LLM：DeepSeek / 任意 OpenAI Chat Completions 兼容服务
+- Android：Capacitor 7 + 原生 HTTP + IndexedDB
+- 词典：dictionaryapi.dev + Datamuse + 有道中文释义 + DeepSeek 兜底
+- 阅读：jszip / DOMParser 解析 EPUB、RSS、文章正文
+- 翻译：MyMemory + DeepSeek 兜底
+- 发音：词典音频 + 有道音频 + 系统语音合成
 
 ```
 vnote/
-├─ src/                    # React 前端
+├─ src/
 │  ├─ components/          # 侧栏、标签页、词库、单词详情、词典、笔记、AI 对话、弹窗
-│  ├─ native/              # APK 专用：IndexedDB、原生 HTTP、词典/LLM 客户端
+│  ├─ reading/             # 阅读 UI、ReaderPane、选中文字工具条
+│  ├─ reading/core/        # 书籍/文章 IndexedDB、EPUB/RSS/正文解析
+│  ├─ native/              # APK 专用：IndexedDB、原生 HTTP、词典/LLM/中文
+│  ├─ capture/             # Android 系统取词桥接
 │  ├─ api.ts               # 网页 / APK 双后端入口
-│  └─ App.tsx              # 应用状态与编排
-├─ server/                 # 网页版 Express API、数据存储、词典、LLM
+│  └─ App.tsx
+├─ server/                 # 网页版 Express API、数据存储、词典、LLM、翻译、代理
 ├─ tests/                  # node:test 离线测试
 ├─ android/                # Capacitor Android 工程
+├─ browser-extension/      # Chrome / Edge 选中文字扩展
 ├─ assets/                 # App 图标 / 启动图源文件
 ├─ scripts/build-apk.mjs   # APK 构建脚本
 ├─ docs/                   # API 契约与截图
@@ -153,12 +197,12 @@ vnote/
 └─ package.json
 ```
 
-API 细节见 [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md)。
+API 细节见 [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) 和 [`docs/API_READING.md`](docs/API_READING.md)。
 
 ## 当前边界
 
 - 本地单用户应用，没有登录和云同步；手机、电脑数据各自独立。
-- APK 目前没有手机端数据导出，卸载 App 会删除数据。
-- 词典释义来自公开 API，个别生僻词可能查不到；查不到时不影响记笔记和手动管理。
-- 发音依赖网络音频或系统语音；不同设备音色不同。
-- 间隔重复、统计报表、导入等属于后续非功能迭代范围。
+- EPUB 不支持 DRM 加密书；图片、脚注排版会省略，只保留文字。
+- 文章来自公开 RSS 源，仅用于个人阅读学习；某些源可能因网络或反爬暂时失败。
+- 词典/翻译/AI 依赖网络；有道和 MyMemory 都是公开接口，可能限流。
+- 间隔重复、统计报表、手机端导入导出等属于后续迭代范围。

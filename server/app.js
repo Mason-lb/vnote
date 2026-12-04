@@ -5,8 +5,10 @@ import { createLlmService } from './llm.js';
 import { createChatRouter } from './routes/chat.js';
 import { createExportRouter } from './routes/export.js';
 import { createGroupsRouter } from './routes/groups.js';
+import { createProxyRouter } from './routes/proxy.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createStateRouter } from './routes/state.js';
+import { createTranslateRouter } from './routes/translate.js';
 import { createWordsRouter } from './routes/words.js';
 import { mountStatic } from './static.js';
 
@@ -44,6 +46,7 @@ export function createApp({
     store,
     env,
     logger,
+    fetchImpl,
     dictionaryService:
       dictionaryService ??
       createDictionaryService({ fetchImpl, cacheDir: store.getCacheDir(), logger }),
@@ -59,11 +62,13 @@ export function createApp({
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.0.0' }));
+  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.1.0' }));
   api.use(createStateRouter(ctx));
   api.use(createGroupsRouter(ctx));
   api.use(createWordsRouter(ctx));
   api.use(createChatRouter(ctx));
+  api.use(createTranslateRouter(ctx));
+  api.use(createProxyRouter(ctx));
   api.use(createSettingsRouter(ctx));
   api.use(createExportRouter(ctx));
   api.use((req, res) => res.status(404).json({ error: '接口不存在', code: 'not_found' }));
