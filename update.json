@@ -1,11 +1,11 @@
-﻿{
-    "sha256":  "7c912bdf18e7c697ff52a54037861adfac12e7e3e94ac2544b7810bcdd081812",
-    "urls":  [
-                 "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@main/vnote.apk",
-                 "https://ghproxy.net/https://github.com/Mason-lb/vnote/raw/main/vnote.apk",
-                 "https://github.com/Mason-lb/vnote/raw/main/vnote.apk"
-             ],
-    "version":  "1.5.0",
-    "size":  3992360,
-    "notes":  "修复更新下载速度：优先使用镜像，失败时回退 GitHub。"
+{
+  "sha256": "7c912bdf18e7c697ff52a54037861adfac12e7e3e94ac2544b7810bcdd081812",
+  "urls": [
+    "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@1296944ae2f6264e7fcdb833eef93bdf0d71457e/vnote.apk",
+    "https://ghproxy.net/https://github.com/Mason-lb/vnote/raw/main/vnote.apk",
+    "https://github.com/Mason-lb/vnote/raw/main/vnote.apk"
+  ],
+  "version": "1.5.0",
+  "size": 3992360,
+  "notes": "更新下载速度：优先使用 jsDelivr 镜像，其次 ghproxy，GitHub 原地址兜底。"
 }
