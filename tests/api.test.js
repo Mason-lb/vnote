@@ -23,7 +23,7 @@ afterEach(async () => {
 test('GET /api/health returns the documented payload', async () => {
   const response = await ctx.get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.2.0' });
+  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.3.0' });
 });
 
 test('GET /api/state starts empty with masked default settings', async () => {

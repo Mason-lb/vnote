@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+﻿import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Check,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
   Folder,
+  GitBranch,
   ImagePlus,
   KeyRound,
   Loader2,
   Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   X,
@@ -25,6 +28,8 @@ import {
 } from '../appearance';
 import { isNativeApp } from '../platform';
 import type { AppSettings, LibraryGroup } from '../types';
+import type { UpdateInfo } from '../updates';
+import { APP_VERSION } from '../version';
 import { cn } from '../utils';
 
 interface ModalProps {
@@ -414,6 +419,12 @@ interface SettingsDialogProps {
   settings: AppSettings;
   appearance: AppearanceSettings;
   onAppearanceChange: (appearance: AppearanceSettings) => void;
+  updateInfo: UpdateInfo | null;
+  updateStatus: 'idle' | 'checking' | 'done' | 'error';
+  updateError: string;
+  onCheckUpdates: () => void;
+  onOpenUpdate: () => void;
+  onOpenRepo: () => void;
   onClose: () => void;
   onSave: (input: SettingsInput) => Promise<void>;
 }
@@ -432,6 +443,12 @@ export function SettingsDialog({
   settings,
   appearance,
   onAppearanceChange,
+  updateInfo,
+  updateStatus,
+  updateError,
+  onCheckUpdates,
+  onOpenUpdate,
+  onOpenRepo,
   onClose,
   onSave,
 }: SettingsDialogProps) {
@@ -749,8 +766,88 @@ export function SettingsDialog({
           )}
         </div>
 
+        <div className="settings-section about-section">
+          <div className="settings-section-head">
+            <h3>
+              <GitBranch size={15} />
+              关于与更新
+            </h3>
+            <span className="about-version">v{APP_VERSION}</span>
+          </div>
+
+          <div className="update-card">
+            {updateStatus === 'checking' ? (
+              <div className="update-line">
+                <RefreshCw size={15} className="spin" />
+                <span>正在连接 GitHub 检查更新…</span>
+              </div>
+            ) : updateStatus === 'error' ? (
+              <div className="update-line is-error">
+                <AlertCircle size={15} />
+                <span>{updateError || '检查更新失败，请稍后再试。'}</span>
+              </div>
+            ) : updateInfo?.updateAvailable ? (
+              <>
+                <div className="update-line is-available">
+                  <Download size={15} />
+                  <span>
+                    发现新版本 <strong>v{updateInfo.latestVersion}</strong>
+                  </span>
+                </div>
+                <p className="update-detail">
+                  当前 v{APP_VERSION}
+                  {updateInfo.commitSha ? ` · 最新提交 ${updateInfo.commitSha}` : ''}
+                  {updateInfo.commitDate
+                    ? ` · ${new Date(updateInfo.commitDate).toLocaleDateString('zh-CN')}`
+                    : ''}
+                </p>
+                <button type="button" className="primary-button small" onClick={onOpenUpdate}>
+                  <Download size={14} />
+                  去 GitHub 下载 APK
+                </button>
+              </>
+            ) : updateInfo ? (
+              <>
+                <div className="update-line is-current">
+                  <Check size={15} />
+                  <span>已是最新版本</span>
+                </div>
+                <p className="update-detail">
+                  当前 v{APP_VERSION} · GitHub v{updateInfo.latestVersion}
+                  {updateInfo.commitSha ? ` · 最新提交 ${updateInfo.commitSha}` : ''}
+                </p>
+              </>
+            ) : (
+              <div className="update-line">
+                <GitBranch size={15} />
+                <span>从 GitHub 获取最新版本信息</span>
+              </div>
+            )}
+          </div>
+
+          <div className="about-actions">
+            <button
+              type="button"
+              className="secondary-button small"
+              onClick={onCheckUpdates}
+              disabled={updateStatus === 'checking'}
+            >
+              <RefreshCw size={13} className={cn(updateStatus === 'checking' && 'spin')} />
+              检查更新
+            </button>
+            <button type="button" className="ghost-button small" onClick={onOpenRepo}>
+              <GitBranch size={13} />
+              GitHub 仓库
+            </button>
+          </div>
+          <p className="field-help">
+            更新信息来自公开的 GitHub 仓库；只会跳转到下载页，不会自动安装。
+          </p>
+        </div>
+
         <ErrorNote message={error} />
       </form>
     </Modal>
   );
 }
+

@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Circle,
+  ListPlus,
   MessageSquare,
   NotebookPen,
   Plus,
@@ -11,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { LibraryGroup, LibraryKey, WordSummary } from '../types';
 import type { SortMode } from '../utils';
-import { cn, libraryMeta, relativeTime, truncate } from '../utils';
+import { cn, libraryMeta, parseLibraryKey, relativeTime, truncate } from '../utils';
 
 interface LibraryViewProps {
   libraryKey: LibraryKey;
@@ -24,6 +25,7 @@ interface LibraryViewProps {
   onSortChange: (value: SortMode) => void;
   onOpenWord: (word: WordSummary) => void;
   onAddWord: () => void;
+  onImportWords: () => void;
   onToggleMastered: (word: WordSummary) => void;
   onDeleteWord: (word: WordSummary) => void;
 }
@@ -163,10 +165,12 @@ export function LibraryView({
   onSortChange,
   onOpenWord,
   onAddWord,
+  onImportWords,
   onToggleMastered,
   onDeleteWord,
 }: LibraryViewProps) {
   const meta = libraryMeta(libraryKey, groups);
+  const canImportFromInbox = parseLibraryKey(libraryKey).scope === 'group-inbox';
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const addedThisWeek = libraryWords.filter((word) => Date.parse(word.createdAt) >= weekAgo).length;
   const mastered = libraryWords.filter((word) => word.status === 'mastered').length;
@@ -243,6 +247,12 @@ export function LibraryView({
               <option value="alpha">字母顺序</option>
             </select>
           </label>
+          {canImportFromInbox && (
+            <button type="button" className="secondary-button small" onClick={onImportWords}>
+              <ListPlus size={13} />
+              从 Inbox 导入
+            </button>
+          )}
           <button type="button" className="primary-button" onClick={onAddWord}>
             <Plus size={16} strokeWidth={2.4} />
             记录单词

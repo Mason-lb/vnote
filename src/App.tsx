@@ -40,7 +40,11 @@ import { ToastStack, type ToastItem, type ToastKind } from './components/Toast';
 import { LogoMark } from './components/LogoMark';
 import { ReadingView } from './reading/ReadingView';
 import { CaptureDialog } from './components/CaptureDialog';
+import { ImportWordsDialog } from './components/ImportWordsDialog';
 import { addCaptureListener, getPendingCapture } from './capture/nativeCapture';
+import { openExternal } from './external';
+import { checkGitHubUpdate, type UpdateInfo } from './updates';
+import { APP_VERSION, GITHUB_APK_URL, GITHUB_REPO_URL } from './version';
 
 const UI_STORAGE_KEY = 'vnote.ui.v1';
 
@@ -48,11 +52,14 @@ type DialogState =
   | { type: 'add-word'; presetGroupId?: string }
   | { type: 'new-group' }
   | { type: 'rename-group'; group: LibraryGroup }
+  | { type: 'import-words'; group: LibraryGroup }
   | { type: 'settings' }
   | { type: 'delete-word'; word: WordSummary }
   | { type: 'delete-group'; group: LibraryGroup }
   | { type: 'clear-chat'; word: WordDetail }
   | null;
+
+type UpdateStatus = 'idle' | 'checking' | 'done' | 'error';
 
 function isLibraryKey(value: unknown): value is LibraryKey {
   return (
@@ -169,6 +176,10 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [appearance, setAppearance] = useState<AppearanceSettings>(() => loadAppearance());
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
+  const [updateError, setUpdateError] = useState('');
+  const autoUpdateCheckedRef = useRef(false);
 
   const bootStartedRef = useRef(false);
   const detailsRef = useRef(details);
@@ -210,6 +221,47 @@ export default function App() {
     },
     [pushToast],
   );
+
+  const openUrl = useCallback(
+    async (url: string) => {
+      try {
+        await openExternal(url);
+      } catch {
+        pushToast('无法打开浏览器，请手动访问 GitHub 仓库。', 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const refreshUpdate = useCallback(
+    async (silent = false) => {
+      setUpdateStatus('checking');
+      setUpdateError('');
+      try {
+        const result = await checkGitHubUpdate(APP_VERSION, !silent);
+        setUpdateInfo(result);
+        setUpdateStatus('done');
+        if (result.updateAvailable) {
+          pushToast(
+            `发现新版本 v${result.latestVersion}，可在「设置 → 关于与更新」查看。`,
+            'info',
+          );
+        }
+      } catch (caught) {
+        setUpdateStatus('error');
+        const message = caught instanceof Error ? caught.message : '检查更新失败。';
+        setUpdateError(message);
+        if (!silent) pushToast(message, 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  useEffect(() => {
+    if (!settings || autoUpdateCheckedRef.current) return;
+    autoUpdateCheckedRef.current = true;
+    void refreshUpdate(true);
+  }, [refreshUpdate, settings]);
 
   useEffect(() => {
     return () => {
@@ -686,8 +738,35 @@ export default function App() {
     [activeLibrary, pushToast],
   );
 
-  const deleteWord = useCallback(
-    async (word: WordSummary) => {
+  const openImportWords = useCallback(() => {
+    const parsed = parseLibraryKey(activeLibrary);
+    if (parsed.scope !== 'group-inbox' || !parsed.groupId) return;
+    const group = groups.find((item) => item.id === parsed.groupId);
+    if (group) setDialog({ type: 'import-words', group });
+  }, [activeLibrary, groups]);
+
+  const importWords = useCallback(
+    async (wordIds: string[]) => {
+      if (dialog?.type !== 'import-words') return;
+      const group = dialog.group;
+      const selected = words.filter((word) => wordIds.includes(word.id));
+      if (selected.length === 0) return;
+      await Promise.all(
+        selected.map(async (word) => {
+          const updated = await api.updateWord(word.id, {
+            groupIds: word.groupIds.includes(group.id)
+              ? word.groupIds
+              : [...word.groupIds, group.id],
+          });
+          applyWord(updated);
+        }),
+      );
+      pushToast(`已将 ${selected.length} 个词导入「${group.name}」。`, 'success');
+    },
+    [applyWord, dialog, pushToast, words],
+  );
+
+  const deleteWord = useCallback(    async (word: WordSummary) => {
       await api.deleteWord(word.id);
       setWords((current) => current.filter((item) => item.id !== word.id));
       setDetails((current) => {
@@ -910,6 +989,7 @@ export default function App() {
             onSortChange={setSort}
             onOpenWord={openWord}
             onAddWord={openAddDialog}
+            onImportWords={openImportWords}
             onToggleMastered={(word) => void toggleMastered(word)}
             onDeleteWord={(word) => setDialog({ type: 'delete-word', word })}
           />
@@ -935,11 +1015,25 @@ export default function App() {
         }}
       />
 
+      <ImportWordsDialog
+        open={dialog?.type === 'import-words'}
+        group={dialog?.type === 'import-words' ? dialog.group : null}
+        words={words}
+        onClose={() => setDialog(null)}
+        onImport={importWords}
+      />
+
       <SettingsDialog
         open={dialog?.type === 'settings'}
         settings={settings}
         appearance={appearance}
         onAppearanceChange={updateAppearance}
+        updateInfo={updateInfo}
+        updateStatus={updateStatus}
+        updateError={updateError}
+        onCheckUpdates={() => void refreshUpdate(false)}
+        onOpenUpdate={() => void openUrl(updateInfo?.downloadUrl ?? GITHUB_APK_URL)}
+        onOpenRepo={() => void openUrl(GITHUB_REPO_URL)}
         onClose={() => setDialog(null)}
         onSave={saveSettings}
       />

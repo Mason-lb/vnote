@@ -62,7 +62,7 @@ export function createApp({
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.2.0' }));
+  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.3.0' }));
   api.use(createStateRouter(ctx));
   api.use(createGroupsRouter(ctx));
   api.use(createWordsRouter(ctx));
