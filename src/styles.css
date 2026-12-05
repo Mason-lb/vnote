@@ -4289,3 +4289,43 @@ a {
   pointer-events: none;
 }
 
+
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.update-notes {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.mirror-lines {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.mirror-link {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--green-deep);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.mirror-link:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+

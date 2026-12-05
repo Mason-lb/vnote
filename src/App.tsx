@@ -47,7 +47,7 @@ import { mergeLearningBackups, readLearningBackupFile, saveLearningBackup } from
 import { addCaptureListener, getPendingCapture } from './capture/nativeCapture';
 import { openExternal } from './external';
 import { checkGitHubUpdate, type UpdateInfo } from './updates';
-import { APP_VERSION, GITHUB_APK_URL, GITHUB_REPO_URL } from './version';
+import { APP_VERSION, GITHUB_REPO_URL } from './version';
 
 const UI_STORAGE_KEY = 'vnote.ui.v1';
 
@@ -1090,7 +1090,7 @@ export default function App() {
         updateStatus={updateStatus}
         updateError={updateError}
         onCheckUpdates={() => void refreshUpdate(false)}
-        onOpenUpdate={() => void openUrl(updateInfo?.downloadUrl ?? GITHUB_APK_URL)}
+        onOpenDownload={(url) => void openUrl(url)}
         onOpenRepo={() => void openUrl(GITHUB_REPO_URL)}
         wordCount={words.length}
         groupCount={groups.length}

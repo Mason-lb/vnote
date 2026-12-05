@@ -10,11 +10,24 @@ export interface UpdateInfo {
   checkedAt: string;
   repoUrl: string;
   downloadUrl: string;
+  /** Preferred first, then fallbacks. Always includes the GitHub APK. */
+  urls: string[];
+  size: number | null;
+  sha256: string | null;
+  notes: string;
 }
 
 interface GitHubContentsResponse {
   content?: string;
   encoding?: string;
+}
+
+interface UpdateManifest {
+  version?: unknown;
+  urls?: unknown;
+  size?: unknown;
+  sha256?: unknown;
+  notes?: unknown;
 }
 
 interface GitHubCommitResponse {
@@ -85,6 +98,52 @@ async function fetchLatestVersion(): Promise<string> {
   return match[1];
 }
 
+function normalizeSha256(value: unknown): string | null {
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return /^[0-9a-f]{64}$/.test(text) ? text : null;
+}
+
+function normalizeUrls(value: unknown, fallback: string): string[] {
+  const urls: string[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      try {
+        const url = new URL(item.trim());
+        if (url.protocol !== 'https:') continue;
+        urls.push(url.toString());
+      } catch {
+        // Ignore malformed entries.
+      }
+    }
+  }
+  if (!urls.includes(fallback)) urls.push(fallback);
+  return [...new Set(urls)].slice(0, 5);
+}
+
+function normalizeSize(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+async function fetchUpdateManifest(): Promise<UpdateManifest | null> {
+  try {
+    const response = await requestJson<GitHubContentsResponse>({
+      url: `${API_ROOT}/contents/update.json?ref=main&t=${Date.now()}`,
+      headers: { Accept: 'application/vnd.github+json' },
+      timeoutMs: 8_000,
+    });
+    if (response.status !== 200 || !response.data?.content) return null;
+    const text =
+      response.data.encoding === 'base64'
+        ? decodeBase64Utf8(response.data.content)
+        : response.data.content;
+    const parsed = JSON.parse(text) as unknown;
+    return typeof parsed === 'object' && parsed !== null ? (parsed as UpdateManifest) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLatestCommit(): Promise<GitHubCommitResponse | null> {
   try {
     const response = await requestJson<GitHubCommitResponse>({
@@ -106,17 +165,34 @@ export async function checkGitHubUpdate(
     return cache.result;
   }
 
-  const [versionResult, commitResult] = await Promise.allSettled([
-    fetchLatestVersion(),
+  const [manifestResult, commitResult] = await Promise.allSettled([
+    fetchUpdateManifest(),
     fetchLatestCommit(),
   ]);
-  if (versionResult.status === 'rejected') {
-    throw versionResult.reason instanceof Error
-      ? versionResult.reason
-      : new Error('检查更新失败。');
+  const manifest = manifestResult.status === 'fulfilled' ? manifestResult.value : null;
+  let latestVersion = '';
+  let urls = [GITHUB_APK_URL];
+  let size: number | null = null;
+  let sha256: string | null = null;
+  let notes = '';
+
+  if (manifest && typeof manifest.version === 'string' && manifest.version.trim()) {
+    latestVersion = manifest.version.trim().replace(/^v/i, '');
+    urls = normalizeUrls(manifest.urls, GITHUB_APK_URL);
+    size = normalizeSize(manifest.size);
+    sha256 = normalizeSha256(manifest.sha256);
+    notes = typeof manifest.notes === 'string' ? manifest.notes.trim() : '';
+  } else {
+    // Older repositories may not have update.json yet.
+    const versionResult = await Promise.allSettled([fetchLatestVersion()]);
+    if (versionResult[0].status === 'rejected') {
+      throw versionResult[0].reason instanceof Error
+        ? versionResult[0].reason
+        : new Error('检查更新失败。');
+    }
+    latestVersion = versionResult[0].value;
   }
 
-  const latestVersion = versionResult.value;
   const commit = commitResult.status === 'fulfilled' ? commitResult.value : null;
   const result: UpdateInfo = {
     currentVersion,
@@ -126,7 +202,11 @@ export async function checkGitHubUpdate(
     commitDate: commit?.commit?.author?.date ?? null,
     checkedAt: new Date().toISOString(),
     repoUrl: GITHUB_REPO_URL,
-    downloadUrl: GITHUB_APK_URL,
+    downloadUrl: urls[0] ?? GITHUB_APK_URL,
+    urls,
+    size,
+    sha256,
+    notes,
   };
   cache = { at: Date.now(), result };
   return result;

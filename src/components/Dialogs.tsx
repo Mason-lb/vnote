@@ -31,7 +31,7 @@ import {
 import { isNativeApp } from '../platform';
 import type { AppSettings, LibraryGroup } from '../types';
 import type { UpdateInfo } from '../updates';
-import { APP_VERSION } from '../version';
+import { APP_VERSION, GITHUB_APK_URL } from '../version';
 import { cn } from '../utils';
 
 interface ModalProps {
@@ -425,7 +425,7 @@ interface SettingsDialogProps {
   updateStatus: 'idle' | 'checking' | 'done' | 'error';
   updateError: string;
   onCheckUpdates: () => void;
-  onOpenUpdate: () => void;
+  onOpenDownload: (url: string) => void;
   onOpenRepo: () => void;
   wordCount: number;
   groupCount: number;
@@ -434,6 +434,25 @@ interface SettingsDialogProps {
   onImportBackup: (file: File) => void;
   onClose: () => void;
   onSave: (input: SettingsInput) => Promise<void>;
+}
+
+function formatBytes(value: number | null): string {
+  if (!value) return '';
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function mirrorLabel(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    if (host.includes('jsdelivr')) return 'jsDelivr';
+    if (host.includes('ghproxy')) return 'ghproxy';
+    if (host.includes('gitmirror')) return 'gitmirror';
+    if (host === 'github.com') return 'GitHub';
+    return host;
+  } catch {
+    return '下载';
+  }
 }
 
 const TEXT_COLOR_PRESETS = [
@@ -454,7 +473,7 @@ export function SettingsDialog({
   updateStatus,
   updateError,
   onCheckUpdates,
-  onOpenUpdate,
+  onOpenDownload,
   onOpenRepo,
   wordCount,
   groupCount,
@@ -854,15 +873,46 @@ export function SettingsDialog({
                 </div>
                 <p className="update-detail">
                   当前 v{APP_VERSION}
-                  {updateInfo.commitSha ? ` · 最新提交 ${updateInfo.commitSha}` : ''}
-                  {updateInfo.commitDate
-                    ? ` · ${new Date(updateInfo.commitDate).toLocaleDateString('zh-CN')}`
-                    : ''}
+                  {updateInfo.size ? ` · ${formatBytes(updateInfo.size)}` : ''}
+                  {updateInfo.sha256 ? ` · SHA-256 ${updateInfo.sha256.slice(0, 12)}…` : ''}
+                  {updateInfo.commitSha ? ` · 提交 ${updateInfo.commitSha}` : ''}
                 </p>
-                <button type="button" className="primary-button small" onClick={onOpenUpdate}>
-                  <Download size={14} />
-                  去 GitHub 下载 APK
-                </button>
+                {updateInfo.notes && <p className="update-notes">{updateInfo.notes}</p>}
+                <div className="update-actions">
+                  <button
+                    type="button"
+                    className="primary-button small"
+                    onClick={() =>
+                      onOpenDownload(updateInfo.urls[0] ?? updateInfo.downloadUrl)
+                    }
+                  >
+                    <Download size={14} />
+                    {updateInfo.urls.length > 1 ? '镜像下载 APK' : '下载 APK'}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-button small"
+                    onClick={() => onOpenDownload(GITHUB_APK_URL)}
+                  >
+                    GitHub 原地址
+                  </button>
+                </div>
+                {updateInfo.urls.length > 1 && (
+                  <div className="mirror-lines">
+                    <span>线路：</span>
+                    {updateInfo.urls.map((url) => (
+                      <button
+                        type="button"
+                        key={url}
+                        className="mirror-link"
+                        title={url}
+                        onClick={() => onOpenDownload(url)}
+                      >
+                        {mirrorLabel(url)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             ) : updateInfo ? (
               <>
@@ -899,7 +949,7 @@ export function SettingsDialog({
             </button>
           </div>
           <p className="field-help">
-            更新信息来自公开的 GitHub 仓库；只会跳转到下载页，不会自动安装。
+            版本信息来自公开的 GitHub 仓库；镜像只是加速下载，不会自动安装。
           </p>
         </div>
 

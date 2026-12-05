@@ -71,10 +71,12 @@ vnote 是一本**为「阅读中遇见的词」准备的单词笔记本**。你�
 
 ### GitHub 更新检查
 
-- 设置 → 关于与更新，显示当前版本 `v1.4.0`。
+- 设置 → 关于与更新，显示当前版本 `v1.5.0`。
 - App 启动时会静默连接 GitHub 检查一次；只有发现新版本才提示，也可以在设置里手动「检查更新」。
-- 版本号读取公开仓库的 `package.json`，并显示最新提交；不会自动下载或安装，只会用系统浏览器打开 GitHub 下载页。
+- 版本号和下载线路来自公开仓库的 `update.json`（兼容旧的 `package.json`）；优先 jsDelivr，其次 ghproxy，最后 GitHub 原地址。
+- 更新卡片显示安装包大小、SHA-256 和可用线路；点击任意线路会用系统浏览器下载，不会自动安装。
 - 「GitHub 仓库」按钮随时可以打开 [Mason-lb/vnote](https://github.com/Mason-lb/vnote)。
+- 镜像配置在 [`update.json`](update.json)：`version`、`size`、`sha256`、`urls`、`notes`。
 
 ### 从 Inbox 选择性导入自定义词库
 
@@ -100,7 +102,7 @@ vnote 是一本**为「阅读中遇见的词」准备的单词笔记本**。你�
 
 ### 直接安装
 
-仓库根目录是构建好的 **`vnote.apk`**（signed release，版本 1.4.0，约 3–4 MB）。
+仓库根目录是构建好的 **`vnote.apk`**（signed release，版本 1.5.0，约 3–4 MB）。
 
 1. 把 `vnote.apk` 传到 Android 手机（文件传输、网盘均可）。
 2. 在手机上点开 APK，允许「安装未知来源应用」。
