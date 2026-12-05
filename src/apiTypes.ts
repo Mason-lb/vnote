@@ -2,6 +2,8 @@ import type {
   AppState,
   AppSettings,
   ChatStreamEvent,
+  ImportResult,
+  LearningBackup,
   LibraryGroup,
   TranslateResult,
   WordDetail,
@@ -50,6 +52,9 @@ export interface VnoteApi {
   deleteWord(id: string): Promise<{ ok: boolean }>;
   enrichWord(id: string): Promise<{ word: WordDetail }>;
   clearChat(id: string): Promise<WordDetail>;
+
+  exportData(): Promise<LearningBackup>;
+  importData(backup: LearningBackup): Promise<ImportResult>;
 
   updateSettings(input: SettingsInput): Promise<AppSettings>;
   translate(text: string): Promise<TranslateResult>;

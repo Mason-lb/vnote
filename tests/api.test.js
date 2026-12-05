@@ -23,7 +23,7 @@ afterEach(async () => {
 test('GET /api/health returns the documented payload', async () => {
   const response = await ctx.get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.3.0' });
+  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.4.0' });
 });
 
 test('GET /api/state starts empty with masked default settings', async () => {
@@ -381,10 +381,14 @@ test('GET /api/export is an attachment with full data and no API key', async () 
   assert.equal(response.status, 200);
   assert.match(
     response.headers.get('content-disposition') ?? '',
-    /^attachment; filename="vnote-backup-\d{4}-\d{2}-\d{2}\.json"$/,
+    /^attachment; filename="vnote-learning-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.json"$/,
   );
   const payload = JSON.parse(response.text);
+  assert.equal(payload.format, 'vnote.learning');
+  assert.equal(payload.formatVersion, 1);
+  assert.equal(payload.appVersion, '1.4.0');
   assert.equal(payload.version, 1);
+  assert.deepEqual(payload.counts, { groups: 1, words: 1, mastered: 0, notes: 1, chats: 0 });
   assert.equal(payload.groups.length, 1);
   assert.equal(payload.words.length, 1);
   assert.equal(payload.words[0].note, 'keep me');
@@ -394,6 +398,58 @@ test('GET /api/export is an attachment with full data and no API key', async () 
   assert.equal(payload.settings.llm.baseUrl, 'https://api.deepseek.com');
   assert.ok(!('apiKey' in payload.settings.llm));
   assert.ok(!response.text.includes('sk-export-secret'));
+});
+
+test('POST /api/import replaces learning records and preserves settings', async () => {
+  await ctx.put('/api/settings', { llm: { apiKey: 'sk-import-secret', model: 'deepseek-chat' } });
+  const group = (await ctx.post('/api/groups', { name: '雅思' })).data;
+  const created = await ctx.post('/api/words', {
+    term: 'serendipity',
+    groupIds: [group.id],
+    note: 'keep me',
+    context: 'a context sentence',
+  });
+  await ctx.post(`/api/words/${created.data.word.id}/enrich`);
+  const exported = JSON.parse((await ctx.get('/api/export')).text);
+
+  const importedGroup = { ...group, id: 'grp_imported', name: '雅思词汇' };
+  const payload = {
+    format: 'vnote.learning',
+    formatVersion: 1,
+    groups: [importedGroup],
+    words: [
+      {
+        ...exported.words[0],
+        id: 'wrd_imported',
+        term: 'ephemeral',
+        groupIds: ['grp_imported'],
+        status: 'mastered',
+        note: 'imported note',
+      },
+    ],
+  };
+  const response = await ctx.post('/api/import', payload);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.data, { ok: true, groups: 1, words: 1 });
+
+  const state = await ctx.get('/api/state');
+  assert.equal(state.data.groups[0].name, '雅思词汇');
+  assert.equal(state.data.words[0].term, 'ephemeral');
+  assert.equal(state.data.words[0].status, 'mastered');
+  const detail = await ctx.get('/api/words/wrd_imported');
+  assert.equal(detail.data.note, 'imported note');
+  assert.equal(detail.data.groupIds[0], 'grp_imported');
+  assert.equal(detail.data.dictionary.word, 'serendipity');
+  assert.equal(state.data.settings.llm.model, 'deepseek-chat');
+  assert.equal(state.data.settings.llm.hasApiKey, true);
+
+  const invalid = await ctx.post('/api/import', { ...payload, format: 'other' });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.data.code, 'invalid_backup_format');
+  const tooNew = await ctx.post('/api/import', { ...payload, formatVersion: 2 });
+  assert.equal(tooNew.status, 400);
+  const missing = await ctx.post('/api/import', { format: 'vnote.learning' });
+  assert.equal(missing.status, 400);
 });
 
 test('DELETE /api/words/:id/chat clears history and returns WordDetail', async () => {

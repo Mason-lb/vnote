@@ -10,6 +10,8 @@ import type {
   AppSettings,
   AppState,
   ChatStreamEvent,
+  ImportResult,
+  LearningBackup,
   LibraryGroup,
   TranslateResult,
   WordDetail,
@@ -110,6 +112,17 @@ export function createHttpApi(): VnoteApi {
     clearChat(id: string): Promise<WordDetail> {
       return request<WordDetail>(`/words/${encodeURIComponent(id)}/chat`, {
         method: 'DELETE',
+      });
+    },
+
+    exportData(): Promise<LearningBackup> {
+      return request<LearningBackup>('/export');
+    },
+
+    importData(backup: LearningBackup): Promise<ImportResult> {
+      return request<ImportResult>('/import', {
+        method: 'POST',
+        body: jsonBody(backup),
       });
     },
 

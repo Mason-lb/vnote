@@ -12,6 +12,8 @@ import type {
   ChatMessage,
   Counts,
   DictionaryInfo,
+  ImportResult,
+  LearningBackup,
   LibraryGroup,
   TranslateResult,
   WordDetail,
@@ -24,6 +26,7 @@ import { translateText } from './translate';
 import { completeChat } from './llm';
 import { buildChatMessages } from './prompt';
 import { loadStoredState, persistStoredState, requestPersistentStorage } from './storage';
+import { createLearningBackup } from '../backup';
 
 const MAX_CHAT_MESSAGES = 200;
 const WORD_STATUSES: WordStatus[] = ['learning', 'mastered'];
@@ -625,6 +628,31 @@ class LocalApi implements VnoteApi {
       if (!detail) throw new ApiError('词条已被删除', 404, 'not_found');
       throw new ApiError(message, 502, code, { word: detail });
     }
+  }
+
+  async exportData(): Promise<LearningBackup> {
+    const state = await this.ensureState();
+    return createLearningBackup(
+      clone(state.groups),
+      state.words.map((word) => ({
+        ...toDetail(word),
+        chat: clone(word.chat),
+      })),
+    );
+  }
+
+  async importData(backup: LearningBackup): Promise<ImportResult> {
+    return this.mutate((state) => {
+      const normalized = normalizeState({
+        groups: backup.groups,
+        words: backup.words,
+        createdAt: state.createdAt,
+        settings: state.settings,
+      });
+      state.groups = normalized.groups;
+      state.words = normalized.words;
+      return { ok: true, groups: state.groups.length, words: state.words.length };
+    });
   }
 
   async updateSettings(input: SettingsInput): Promise<AppSettings> {

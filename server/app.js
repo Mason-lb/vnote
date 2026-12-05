@@ -55,14 +55,14 @@ export function createApp({
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '10mb' }));
 
   const api = express.Router();
   api.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.3.0' }));
+  api.get('/health', (req, res) => res.json({ ok: true, name: 'vnote', version: '1.4.0' }));
   api.use(createStateRouter(ctx));
   api.use(createGroupsRouter(ctx));
   api.use(createWordsRouter(ctx));

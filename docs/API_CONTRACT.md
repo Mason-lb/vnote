@@ -233,8 +233,10 @@ All arrays always present (may be empty). `chinese` is always present, `null` wh
 - Required so the browser can fetch RSS/article pages and parse them client-side; the Android APK uses native HTTP directly.
 - Books and cached articles are stored in the client's IndexedDB (`vnote-reading`), not in `data/vnote.json`.
 
-### Export (small, useful)
-`GET /api/export` → attachment JSON of full data (`Content-Disposition: attachment; filename="vnote-backup-YYYY-MM-DD.json"`) with all words including notes/chat/dictionary and groups. API key **must not** be exported.
+### Learning records export / import
+`GET /api/export` → attachment JSON in the `vnote.learning` format (`Content-Disposition: attachment; filename="vnote-learning-YYYY-MM-DD-HHmm.json"`). Includes full word details (notes/chat/dictionary) and groups; API key is **never** exported. See [`EXPORT_FORMAT.md`](EXPORT_FORMAT.md).
+
+`POST /api/import` → accepts a merged `vnote.learning` document (`groups`, `words`, `format`, `formatVersion`), normalizes it, replaces groups/words, and preserves the existing settings (including API key). Returns `{ ok, groups, words }`. Max 10,000 words; JSON request limit is 10 MB.
 
 ## Persistence schema (`data/vnote.json`)
 ```json

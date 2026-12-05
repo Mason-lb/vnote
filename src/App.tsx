@@ -41,6 +41,9 @@ import { LogoMark } from './components/LogoMark';
 import { ReadingView } from './reading/ReadingView';
 import { CaptureDialog } from './components/CaptureDialog';
 import { ImportWordsDialog } from './components/ImportWordsDialog';
+import { ImportBackupDialog } from './components/ImportBackupDialog';
+import type { BackupPreview } from './backup';
+import { mergeLearningBackups, readLearningBackupFile, saveLearningBackup } from './backup';
 import { addCaptureListener, getPendingCapture } from './capture/nativeCapture';
 import { openExternal } from './external';
 import { checkGitHubUpdate, type UpdateInfo } from './updates';
@@ -180,6 +183,8 @@ export default function App() {
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
   const [updateError, setUpdateError] = useState('');
   const autoUpdateCheckedRef = useRef(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
 
   const bootStartedRef = useRef(false);
   const detailsRef = useRef(details);
@@ -766,6 +771,59 @@ export default function App() {
     [applyWord, dialog, pushToast, words],
   );
 
+  const exportBackup = useCallback(async () => {
+    setBackupBusy(true);
+    try {
+      const backup = await api.exportData();
+      await saveLearningBackup(backup);
+      pushToast('学习记录已导出。', 'success');
+    } catch (caught) {
+      pushToast(caught instanceof Error ? caught.message : '导出学习记录失败。', 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  }, [pushToast]);
+
+  const chooseBackup = useCallback(
+    async (file: File) => {
+      setBackupBusy(true);
+      try {
+        const incoming = await readLearningBackupFile(file);
+        const current = await api.exportData();
+        const { merged, summary } = mergeLearningBackups(current, incoming);
+        setDialog(null);
+        setBackupPreview({ fileName: file.name, merged, summary });
+      } catch (caught) {
+        pushToast(caught instanceof Error ? caught.message : '读取学习记录失败。', 'error');
+      } finally {
+        setBackupBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const confirmImportBackup = useCallback(async () => {
+    if (!backupPreview) return;
+    const summary = backupPreview.summary;
+    setBackupBusy(true);
+    try {
+      await api.importData(backupPreview.merged);
+      const data = await api.state();
+      setGroups(data.groups);
+      setWords(data.words);
+      setSettings(data.settings);
+      setDetails({});
+      setDetailErrors({});
+      setBackupPreview(null);
+      pushToast(
+        `学习记录已导入：新增 ${summary.newWords} 个词，合并 ${summary.mergedWords} 个词。`,
+        'success',
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  }, [backupPreview, pushToast]);
+
   const deleteWord = useCallback(    async (word: WordSummary) => {
       await api.deleteWord(word.id);
       setWords((current) => current.filter((item) => item.id !== word.id));
@@ -1034,8 +1092,20 @@ export default function App() {
         onCheckUpdates={() => void refreshUpdate(false)}
         onOpenUpdate={() => void openUrl(updateInfo?.downloadUrl ?? GITHUB_APK_URL)}
         onOpenRepo={() => void openUrl(GITHUB_REPO_URL)}
+        wordCount={words.length}
+        groupCount={groups.length}
+        backupBusy={backupBusy}
+        onExportBackup={() => void exportBackup()}
+        onImportBackup={(file) => void chooseBackup(file)}
         onClose={() => setDialog(null)}
         onSave={saveSettings}
+      />
+
+      <ImportBackupDialog
+        open={backupPreview !== null}
+        preview={backupPreview}
+        onClose={() => setBackupPreview(null)}
+        onConfirm={confirmImportBackup}
       />
 
       <ConfirmDialog

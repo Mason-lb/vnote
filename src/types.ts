@@ -132,6 +132,48 @@ export interface WordTab {
   term: string;
 }
 
+export interface LearningBackupCounts {
+  groups: number;
+  words: number;
+  mastered: number;
+  notes: number;
+  chats: number;
+}
+
+/** Portable, versioned learning-record format used by export/import. */
+export interface LearningWord {
+  id: string;
+  term: string;
+  status: WordStatus;
+  groupIds: string[];
+  note: string;
+  context: string;
+  dictionaryStatus: DictionaryStatus;
+  dictionaryError: string;
+  dictionary: DictionaryInfo | null;
+  chat: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+  masteredAt: string | null;
+}
+
+export interface LearningBackup {
+  format: 'vnote.learning';
+  formatVersion: 1;
+  appVersion: string;
+  exportedAt: string;
+  createdAt?: string;
+  counts?: LearningBackupCounts;
+  groups: LibraryGroup[];
+  words: LearningWord[];
+}
+
+export interface ImportResult {
+  ok: boolean;
+  groups: number;
+  words: number;
+}
+
 export interface PersistedUiState {
   tabs: WordTab[];
   activeTab: string;

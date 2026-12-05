@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  ArchiveRestore,
   Check,
   Download,
   ExternalLink,
@@ -17,6 +18,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Upload,
   X,
 } from 'lucide-react';
 import { ApiError, type SettingsInput } from '../api';
@@ -425,6 +427,11 @@ interface SettingsDialogProps {
   onCheckUpdates: () => void;
   onOpenUpdate: () => void;
   onOpenRepo: () => void;
+  wordCount: number;
+  groupCount: number;
+  backupBusy: boolean;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
   onClose: () => void;
   onSave: (input: SettingsInput) => Promise<void>;
 }
@@ -449,6 +456,11 @@ export function SettingsDialog({
   onCheckUpdates,
   onOpenUpdate,
   onOpenRepo,
+  wordCount,
+  groupCount,
+  backupBusy,
+  onExportBackup,
+  onImportBackup,
   onClose,
   onSave,
 }: SettingsDialogProps) {
@@ -764,6 +776,52 @@ export function SettingsDialog({
               <p>没有配置 Key 时，查词、发音和笔记依然可用，只有 AI 对话需要它。</p>
             </>
           )}
+        </div>
+
+        <div className="settings-section backup-section">
+          <div className="settings-section-head">
+            <h3>
+              <ArchiveRestore size={15} />
+              学习记录
+            </h3>
+            <span className="about-version">
+              {wordCount} 个词 · {groupCount} 个词库
+            </span>
+          </div>
+
+          <p className="field-help">
+            导出单词、笔记、学习状态、自定义词库和 AI 对话，用于备份或换设备。
+          </p>
+
+          <div className="about-actions backup-actions">
+            <button
+              type="button"
+              className="secondary-button small"
+              onClick={onExportBackup}
+              disabled={backupBusy}
+            >
+              <Download size={13} />
+              导出学习记录
+            </button>
+            <label className={cn('secondary-button small backup-upload', backupBusy && 'is-busy')}>
+              <Upload size={13} />
+              导入学习记录
+              <input
+                type="file"
+                accept=".json,application/json"
+                hidden
+                disabled={backupBusy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) onImportBackup(file);
+                  event.currentTarget.value = '';
+                }}
+              />
+            </label>
+          </div>
+          <p className="field-help">
+            不包含 DeepSeek API Key、书籍和文章缓存；导入采用合并方式，不会删除现有记录。
+          </p>
         </div>
 
         <div className="settings-section about-section">
