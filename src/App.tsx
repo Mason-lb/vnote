@@ -880,6 +880,13 @@ export default function App() {
   );
 
   const lightText = isLightColor(appearance.textColor);
+  const hasImageBackground =
+    appearance.mode === 'image' && Boolean(appearance.backgroundImage);
+  const backgroundIsLight = isLightColor(appearance.backgroundColor);
+  const sidebarTint = appearance.applyToSidebar
+    ? hexToRgba(appearance.backgroundColor, 0.22)
+    : null;
+
   const workspaceStyle = useMemo<CSSProperties>(() => {
     const text = appearance.textColor;
     const vars: Record<string, string> = {
@@ -917,21 +924,42 @@ export default function App() {
         '--reader-bg': 'var(--paper)',
       });
     }
-    return vars as CSSProperties;
-  }, [appearance.textColor, lightText]);
+    const workspaceBackground = hasImageBackground
+      ? 'transparent'
+      : lightText && backgroundIsLight
+        ? 'var(--forest)'
+        : appearance.backgroundColor;
+    return { ...vars, backgroundColor: workspaceBackground } as CSSProperties;
+  }, [
+    appearance.backgroundColor,
+    appearance.textColor,
+    backgroundIsLight,
+    hasImageBackground,
+    lightText,
+  ]);
 
   const shellStyle = useMemo<CSSProperties>(() => {
-    if (!appearance.backgroundImage) return {};
+    const base: CSSProperties = { backgroundColor: appearance.backgroundColor };
+    if (!hasImageBackground) {
+      return { ...base, backgroundImage: 'none' };
+    }
     const veil = lightText
       ? `rgba(10, 16, 13, ${appearance.overlay})`
       : `rgba(244, 240, 230, ${appearance.overlay})`;
     return {
+      ...base,
       backgroundImage: `linear-gradient(${veil}, ${veil}), url("${appearance.backgroundImage}")`,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
     };
-  }, [appearance.backgroundImage, appearance.overlay, lightText]);
+  }, [
+    appearance.backgroundColor,
+    appearance.backgroundImage,
+    appearance.overlay,
+    hasImageBackground,
+    lightText,
+  ]);
 
   if (booting) return <BootScreen />;
   if (!settings) {
@@ -950,9 +978,10 @@ export default function App() {
   const activeWordLoading = isWordTab && !activeWord && !activeWordError;
 
   return (
-    <div className={cn('app-shell', appearance.backgroundImage && 'has-custom-bg')} style={shellStyle}>
+    <div className={cn('app-shell', hasImageBackground && 'has-custom-bg')} style={shellStyle}>
       <Sidebar
         groups={groups}
+        sidebarTint={sidebarTint}
         words={words}
         activeLibrary={activeLibrary}
         readingActive={activeTab === 'reading'}

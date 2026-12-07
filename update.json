@@ -1,11 +1,12 @@
-{
-  "sha256": "7c912bdf18e7c697ff52a54037861adfac12e7e3e94ac2544b7810bcdd081812",
+﻿{
+  "sha256": "7b6e6f15f17087cfd44b2a193ca0a67d2001f41a116538297e44c2be172ca605",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@1296944ae2f6264e7fcdb833eef93bdf0d71457e/vnote.apk",
+    "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@main/vnote.apk",
     "https://ghproxy.net/https://github.com/Mason-lb/vnote/raw/main/vnote.apk",
     "https://github.com/Mason-lb/vnote/raw/main/vnote.apk"
   ],
-  "version": "1.5.0",
-  "size": 3992360,
-  "notes": "更新下载速度：优先使用 jsDelivr 镜像，其次 ghproxy，GitHub 原地址兜底。"
+  "version": "1.6.0",
+  "size": 3994088,
+  "notes": "新增纯色/图片背景模式、分组调色板和侧边栏叠加色。"
 }
+

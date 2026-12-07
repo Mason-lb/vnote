@@ -1,13 +1,23 @@
+export type BackgroundMode = 'color' | 'image';
+
 export interface AppearanceSettings {
+  mode: BackgroundMode;
+  backgroundColor: string;
   backgroundImage: string | null;
   textColor: string;
   overlay: number;
+  applyToSidebar: boolean;
 }
 
+export const DEFAULT_BACKGROUND_COLOR = '#f4f0e6';
+
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
+  mode: 'color',
+  backgroundColor: DEFAULT_BACKGROUND_COLOR,
   backgroundImage: null,
   textColor: '#1b2a24',
   overlay: 0.32,
+  applyToSidebar: false,
 };
 
 const STORAGE_KEY = 'vnote.appearance.v1';
@@ -28,13 +38,28 @@ export function loadAppearance(): AppearanceSettings {
       typeof parsed.overlay === 'number' && Number.isFinite(parsed.overlay)
         ? Math.min(0.8, Math.max(0, parsed.overlay))
         : DEFAULT_APPEARANCE.overlay;
+    const backgroundImage =
+      typeof parsed.backgroundImage === 'string' && parsed.backgroundImage.startsWith('data:image/')
+        ? parsed.backgroundImage
+        : null;
+    const mode: BackgroundMode =
+      parsed.mode === 'color' || parsed.mode === 'image'
+        ? parsed.mode
+        : backgroundImage
+          ? 'image'
+          : 'color';
+    const backgroundColor = normalizeHexColor(parsed.backgroundColor, DEFAULT_BACKGROUND_COLOR);
+    let textColor = normalizeHexColor(parsed.textColor);
+    if (mode === 'color' && contrastRatio(backgroundColor, textColor) < 3.2) {
+      textColor = readableTextColor(backgroundColor);
+    }
     return {
-      backgroundImage:
-        typeof parsed.backgroundImage === 'string' && parsed.backgroundImage.startsWith('data:image/')
-          ? parsed.backgroundImage
-          : null,
-      textColor: normalizeHexColor(parsed.textColor),
+      mode,
+      backgroundColor,
+      backgroundImage,
+      textColor,
       overlay,
+      applyToSidebar: parsed.applyToSidebar === true,
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -52,6 +77,28 @@ export function isLightColor(hex: string): boolean {
   const b = parseInt(value.slice(5, 7), 16);
   // Relative luminance is enough for choosing a light/dark surface.
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.62;
+}
+
+function relativeLuminance(hex: string): number {
+  const value = normalizeHexColor(hex);
+  const channels = [1, 3, 5].map((index) => {
+    const channel = parseInt(value.slice(index, index + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+/** WCAG contrast ratio (1–21). Useful for keeping custom colors readable. */
+export function contrastRatio(left: string, right: string): number {
+  const a = relativeLuminance(left);
+  const b = relativeLuminance(right);
+  const light = Math.max(a, b);
+  const dark = Math.min(a, b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export function readableTextColor(backgroundColor: string): string {
+  return relativeLuminance(backgroundColor) > 0.32 ? '#1b2a24' : '#f4f1e8';
 }
 
 export function hexToRgba(hex: string, alpha: number): string {

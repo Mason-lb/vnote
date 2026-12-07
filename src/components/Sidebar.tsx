@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -24,6 +24,7 @@ interface SidebarProps {
   readingActive: boolean;
   expandedGroups: Set<string>;
   open: boolean;
+  sidebarTint?: string | null;
   onClose: () => void;
   onSelectLibrary: (key: LibraryKey) => void;
   onOpenReading: () => void;
@@ -65,6 +66,7 @@ export function Sidebar({
   readingActive,
   expandedGroups,
   open,
+  sidebarTint,
   onClose,
   onSelectLibrary,
   onOpenReading,
@@ -80,7 +82,10 @@ export function Sidebar({
   const allCount = words.length;
 
   return (
-    <aside className={cn('sidebar', open && 'is-open')}>
+    <aside
+      className={cn('sidebar', open && 'is-open', sidebarTint && 'has-tint')}
+      style={sidebarTint ? ({ '--sidebar-tint': sidebarTint } as CSSProperties) : undefined}
+    >
       <div className="sidebar-top">
         <div className="brand">
           <LogoMark size={38} />

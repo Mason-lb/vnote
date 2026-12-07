@@ -24,10 +24,18 @@ import {
 import { ApiError, type SettingsInput } from '../api';
 import {
   DEFAULT_APPEARANCE,
+  contrastRatio,
   fileToBackground,
+  isLightColor,
   normalizeHexColor,
+  readableTextColor,
   type AppearanceSettings,
 } from '../appearance';
+import {
+  BACKGROUND_PALETTE_GROUPS,
+  ColorPalette,
+  TEXT_PALETTE_GROUPS,
+} from './ColorPalette';
 import { isNativeApp } from '../platform';
 import type { AppSettings, LibraryGroup } from '../types';
 import type { UpdateInfo } from '../updates';
@@ -455,14 +463,7 @@ function mirrorLabel(url: string): string {
   }
 }
 
-const TEXT_COLOR_PRESETS = [
-  { label: '墨绿', color: '#1b2a24' },
-  { label: '黑', color: '#111111' },
-  { label: '棕', color: '#5b3b2e' },
-  { label: '藏蓝', color: '#243b53' },
-  { label: '米白', color: '#f4f1e8' },
-  { label: '暖白', color: '#f7e8c3' },
-];
+
 
 export function SettingsDialog({
   open,
@@ -509,10 +510,25 @@ export function SettingsDialog({
   }, [open, settings]);
 
   const updateAppearance = (patch: Partial<AppearanceSettings>) => {
+    const backgroundColor = normalizeHexColor(
+      patch.backgroundColor ?? appearance.backgroundColor,
+      '#f4f0e6',
+    );
+    let textColor = normalizeHexColor(patch.textColor ?? appearance.textColor);
+    // Changing the background in solid mode should not leave the user with
+    // unreadable dark-on-dark or light-on-light text.
+    if (
+      (patch.backgroundColor !== undefined || patch.mode === 'color') &&
+      patch.textColor === undefined &&
+      contrastRatio(backgroundColor, textColor) < 3.2
+    ) {
+      textColor = readableTextColor(backgroundColor);
+    }
     onAppearanceChange({
       ...appearance,
       ...patch,
-      textColor: normalizeHexColor(patch.textColor ?? appearance.textColor),
+      textColor,
+      backgroundColor,
     });
   };
 
@@ -522,7 +538,7 @@ export function SettingsDialog({
     setAppearanceError('');
     try {
       const dataUrl = await fileToBackground(file);
-      updateAppearance({ backgroundImage: dataUrl });
+      updateAppearance({ backgroundImage: dataUrl, mode: 'image' });
     } catch (caught) {
       setAppearanceError(caught instanceof Error ? caught.message : '背景图片处理失败。');
     } finally {
@@ -602,101 +618,151 @@ export function SettingsDialog({
             </button>
           </div>
 
-          <div className="appearance-grid">
-            <div
-              className={cn('appearance-preview', appearance.backgroundImage && 'has-image')}
-              style={
-                appearance.backgroundImage
-                  ? { backgroundImage: `url("${appearance.backgroundImage}")` }
-                  : undefined
-              }
+          <div className="appearance-mode-tabs" role="tablist" aria-label="背景模式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appearance.mode === 'color'}
+              className={cn('appearance-mode-tab', appearance.mode === 'color' && 'is-active')}
+              onClick={() => updateAppearance({ mode: 'color' })}
             >
-              <span>{appearance.backgroundImage ? '自定义背景' : '默认纸张背景'}</span>
-            </div>
-            <div className="appearance-actions">
-              <div className="appearance-button-row">
-                <label className="secondary-button small appearance-upload">
-                  {processingImage ? (
-                    <Loader2 size={14} className="spin" />
-                  ) : (
-                    <ImagePlus size={14} />
-                  )}
-                  {processingImage ? '处理中…' : appearance.backgroundImage ? '更换图片' : '选择背景图片'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(event) => {
-                      void chooseBackground(event.target.files?.[0]);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                </label>
-                {appearance.backgroundImage && (
-                  <button
-                    type="button"
-                    className="ghost-button small"
-                    onClick={() => updateAppearance({ backgroundImage: null })}
-                  >
-                    <X size={13} />
-                    移除
-                  </button>
-                )}
-              </div>
-              <p className="field-help">图片会压缩后保存在本机，不会上传。</p>
-            </div>
+              <Palette size={14} />
+              纯色
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={appearance.mode === 'image'}
+              className={cn('appearance-mode-tab', appearance.mode === 'image' && 'is-active')}
+              onClick={() => updateAppearance({ mode: 'image' })}
+            >
+              <ImagePlus size={14} />
+              图片
+            </button>
           </div>
 
-          <label className="appearance-slider">
-            <span className="field-label">
-              背景蒙层
-              <span className="field-optional">{Math.round(appearance.overlay * 100)}%</span>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={80}
-              step={5}
-              value={Math.round(appearance.overlay * 100)}
-              onChange={(event) => updateAppearance({ overlay: Number(event.target.value) / 100 })}
-            />
-          </label>
+          {appearance.mode === 'color' ? (
+            <div className="appearance-color-panel">
+              <div
+                className="appearance-preview color-preview"
+                style={{
+                  backgroundColor: appearance.backgroundColor,
+                  backgroundImage: 'none',
+                  color: isLightColor(appearance.backgroundColor) ? '#1b2a24' : '#fffdf7',
+                }}
+              >
+                <span>背景颜色</span>
+                <strong>{appearance.backgroundColor}</strong>
+              </div>
+              <ColorPalette
+                value={appearance.backgroundColor}
+                groups={BACKGROUND_PALETTE_GROUPS}
+                onChange={(color) => updateAppearance({ backgroundColor: color })}
+                ariaLabel="选择背景颜色"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="appearance-grid">
+                <div
+                  className={cn('appearance-preview', appearance.backgroundImage && 'has-image')}
+                  style={
+                    appearance.backgroundImage
+                      ? {
+                          backgroundImage: `url("${appearance.backgroundImage}")`,
+                          backgroundColor: appearance.backgroundColor,
+                        }
+                      : { backgroundColor: appearance.backgroundColor }
+                  }
+                >
+                  <span>{appearance.backgroundImage ? '自定义背景' : '还没有选择图片'}</span>
+                </div>
+                <div className="appearance-actions">
+                  <div className="appearance-button-row">
+                    <label className="secondary-button small appearance-upload">
+                      {processingImage ? (
+                        <Loader2 size={14} className="spin" />
+                      ) : (
+                        <ImagePlus size={14} />
+                      )}
+                      {processingImage
+                        ? '处理中…'
+                        : appearance.backgroundImage
+                          ? '更换图片'
+                          : '选择背景图片'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(event) => {
+                          void chooseBackground(event.target.files?.[0]);
+                          event.currentTarget.value = '';
+                        }}
+                      />
+                    </label>
+                    {appearance.backgroundImage && (
+                      <button
+                        type="button"
+                        className="ghost-button small"
+                        onClick={() => updateAppearance({ backgroundImage: null, mode: 'color' })}
+                      >
+                        <X size={13} />
+                        移除
+                      </button>
+                    )}
+                  </div>
+                  <p className="field-help">图片会压缩后保存在本机，不会上传。</p>
+                </div>
+              </div>
 
-          <div className="field appearance-color-field">
+              <label className="appearance-slider">
+                <span className="field-label">
+                  背景蒙层
+                  <span className="field-optional">{Math.round(appearance.overlay * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={80}
+                  step={5}
+                  value={Math.round(appearance.overlay * 100)}
+                  onChange={(event) =>
+                    updateAppearance({ overlay: Number(event.target.value) / 100 })
+                  }
+                />
+              </label>
+            </>
+          )}
+
+          {appearance.mode === 'color' && (
+            <label className="appearance-toggle">
+              <span>
+                <strong>应用到侧边栏</strong>
+                <small>保留深色渐变，只叠加所选背景色</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={appearance.applyToSidebar}
+                onChange={(event) =>
+                  updateAppearance({ applyToSidebar: event.target.checked })
+                }
+              />
+            </label>
+          )}
+
+          <div className="appearance-text-color">
             <span className="field-label">
               <Palette size={13} />
               文字颜色
               <span className="field-optional">浅色文字自动切换深色面板</span>
             </span>
-            <div className="color-swatches">
-              {TEXT_COLOR_PRESETS.map((preset) => (
-                <button
-                  type="button"
-                  key={preset.color}
-                  className={cn(
-                    'color-swatch',
-                    normalizeHexColor(appearance.textColor) === preset.color && 'is-active',
-                  )}
-                  style={{ backgroundColor: preset.color }}
-                  title={preset.label}
-                  aria-label={`文字颜色：${preset.label}`}
-                  onClick={() => updateAppearance({ textColor: preset.color })}
-                >
-                  {normalizeHexColor(appearance.textColor) === preset.color && (
-                    <Check size={11} />
-                  )}
-                </button>
-              ))}
-              <label className="color-custom" style={{ backgroundColor: appearance.textColor }}>
-                <span>自定义</span>
-                <input
-                  type="color"
-                  value={normalizeHexColor(appearance.textColor)}
-                  onChange={(event) => updateAppearance({ textColor: event.target.value })}
-                  aria-label="自定义文字颜色"
-                />
-              </label>
-            </div>
+            <ColorPalette
+              value={appearance.textColor}
+              groups={TEXT_PALETTE_GROUPS}
+              onChange={(color) => updateAppearance({ textColor: color })}
+              ariaLabel="选择文字颜色"
+              customLabel="自定义文字颜色"
+            />
           </div>
 
           {appearanceError && <p className="field-help appearance-error">{appearanceError}</p>}
