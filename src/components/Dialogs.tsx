@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArchiveRestore,
   Check,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
@@ -26,16 +27,15 @@ import {
   DEFAULT_APPEARANCE,
   contrastRatio,
   fileToBackground,
-  isLightColor,
   normalizeHexColor,
   readableTextColor,
   type AppearanceSettings,
 } from '../appearance';
 import {
   BACKGROUND_PALETTE_GROUPS,
-  ColorPalette,
   TEXT_PALETTE_GROUPS,
 } from './ColorPalette';
+import { ColorPickerDialog } from './ColorPickerDialog';
 import { isNativeApp } from '../platform';
 import type { AppSettings, LibraryGroup } from '../types';
 import type { UpdateInfo } from '../updates';
@@ -51,9 +51,20 @@ interface ModalProps {
   footer?: ReactNode;
   size?: 'small' | 'medium';
   icon?: ReactNode;
+  className?: string;
 }
 
-export function Modal({ open, onClose, title, subtitle, children, footer, size = 'medium', icon }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  size = 'medium',
+  icon,
+  className,
+}: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -80,7 +91,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={cn('modal', `modal-${size}`)} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={cn('modal', `modal-${size}`, className)} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-header">
           <div className="modal-heading">
             {icon && <span className="modal-icon">{icon}</span>}
@@ -424,6 +435,8 @@ export function ConfirmDialog({
   );
 }
 
+type SettingsTab = 'appearance' | 'ai' | 'data' | 'about';
+
 interface SettingsDialogProps {
   open: boolean;
   settings: AppSettings;
@@ -484,6 +497,8 @@ export function SettingsDialog({
   onClose,
   onSave,
 }: SettingsDialogProps) {
+  const [tab, setTab] = useState<SettingsTab>('appearance');
+  const [picker, setPicker] = useState<'background' | 'text' | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [baseUrl, setBaseUrl] = useState(settings.llm.baseUrl);
   const [model, setModel] = useState(settings.llm.model);
@@ -497,6 +512,8 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (!open) return;
+    setTab('appearance');
+    setPicker(null);
     setApiKey('');
     setBaseUrl(settings.llm.baseUrl);
     setModel(settings.llm.model);
@@ -507,7 +524,7 @@ export function SettingsDialog({
     setSaved(false);
     setAppearanceError('');
     setProcessingImage(false);
-  }, [open, settings]);
+  }, [open]);
 
   const updateAppearance = (patch: Partial<AppearanceSettings>) => {
     const backgroundColor = normalizeHexColor(
@@ -515,8 +532,6 @@ export function SettingsDialog({
       '#f4f0e6',
     );
     let textColor = normalizeHexColor(patch.textColor ?? appearance.textColor);
-    // Changing the background in solid mode should not leave the user with
-    // unreadable dark-on-dark or light-on-light text.
     if (
       (patch.backgroundColor !== undefined || patch.mode === 'color') &&
       patch.textColor === undefined &&
@@ -563,465 +578,557 @@ export function SettingsDialog({
       setSaved(true);
       setApiKey('');
       setClearKey(false);
-      window.setTimeout(() => onClose(), 450);
+      window.setTimeout(() => setSaved(false), 1800);
     } catch (caught) {
       if (caught instanceof ApiError) setError(caught.message);
       else setError(caught instanceof Error ? caught.message : '保存失败。');
+    } finally {
       setSaving(false);
     }
   };
 
   const keyConfigured = settings.llm.hasApiKey && !clearKey;
+  const tabs: Array<{ id: SettingsTab; label: string; icon: ReactNode }> = [
+    { id: 'appearance', label: '外观', icon: <Palette size={15} /> },
+    { id: 'ai', label: 'AI 与模型', icon: <Sparkles size={15} /> },
+    { id: 'data', label: '数据与备份', icon: <ArchiveRestore size={15} /> },
+    { id: 'about', label: '关于与更新', icon: <GitBranch size={15} /> },
+  ];
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="设置"
-      subtitle="AI 对话使用 DeepSeek（兼容 OpenAI 接口）。"
-      icon={<Sparkles size={19} />}
-      footer={
-        <>
-          <span className="modal-hint">
-            <KeyRound size={12} />
-            Key 仅保存在本机
-          </span>
-          <div className="modal-actions">
-            <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
-              取消
-            </button>
-            <button type="submit" form="settings-form" className="primary-button" disabled={saving}>
-              {saving ? <Loader2 size={16} className="spin" /> : saved ? <Check size={16} /> : <Check size={16} />}
-              {saving ? '保存中…' : saved ? '已保存' : '保存设置'}
-            </button>
-          </div>
-        </>
-      }
-    >
-      <form id="settings-form" onSubmit={submit} className="settings-form">
-        <div className="settings-section appearance-section">
-          <div className="settings-section-head">
-            <h3>
-              <Palette size={15} />
-              外观
-            </h3>
-            <button
-              type="button"
-              className="inline-link"
-              onClick={() => {
-                setAppearanceError('');
-                onAppearanceChange({ ...DEFAULT_APPEARANCE });
-              }}
-            >
-              <RotateCcw size={12} />
-              恢复默认
-            </button>
-          </div>
-
-          <div className="appearance-mode-tabs" role="tablist" aria-label="背景模式">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appearance.mode === 'color'}
-              className={cn('appearance-mode-tab', appearance.mode === 'color' && 'is-active')}
-              onClick={() => updateAppearance({ mode: 'color' })}
-            >
-              <Palette size={14} />
-              纯色
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={appearance.mode === 'image'}
-              className={cn('appearance-mode-tab', appearance.mode === 'image' && 'is-active')}
-              onClick={() => updateAppearance({ mode: 'image' })}
-            >
-              <ImagePlus size={14} />
-              图片
-            </button>
-          </div>
-
-          {appearance.mode === 'color' ? (
-            <div className="appearance-color-panel">
-              <div
-                className="appearance-preview color-preview"
-                style={{
-                  backgroundColor: appearance.backgroundColor,
-                  backgroundImage: 'none',
-                  color: isLightColor(appearance.backgroundColor) ? '#1b2a24' : '#fffdf7',
-                }}
-              >
-                <span>背景颜色</span>
-                <strong>{appearance.backgroundColor}</strong>
-              </div>
-              <ColorPalette
-                value={appearance.backgroundColor}
-                groups={BACKGROUND_PALETTE_GROUPS}
-                onChange={(color) => updateAppearance({ backgroundColor: color })}
-                ariaLabel="选择背景颜色"
-              />
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="设置"
+        subtitle="外观、AI、数据与更新"
+        size="medium"
+        className="settings-modal"
+        icon={<Sparkles size={19} />}
+        footer={
+          <>
+            <span className="modal-hint">
+              <KeyRound size={12} />
+              外观修改即时保存 · Key 仅保存在本机
+            </span>
+            <div className="modal-actions">
+              <button type="button" className="primary-button" onClick={onClose}>
+                <Check size={16} />
+                完成
+              </button>
             </div>
-          ) : (
-            <>
-              <div className="appearance-grid">
-                <div
-                  className={cn('appearance-preview', appearance.backgroundImage && 'has-image')}
-                  style={
-                    appearance.backgroundImage
-                      ? {
-                          backgroundImage: `url("${appearance.backgroundImage}")`,
-                          backgroundColor: appearance.backgroundColor,
-                        }
-                      : { backgroundColor: appearance.backgroundColor }
-                  }
-                >
-                  <span>{appearance.backgroundImage ? '自定义背景' : '还没有选择图片'}</span>
+          </>
+        }
+      >
+        <div className="settings-layout">
+          <nav className="settings-nav" role="tablist" aria-label="设置分类">
+            {tabs.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                role="tab"
+                aria-selected={tab === item.id}
+                className={cn('settings-nav-item', tab === item.id && 'is-active')}
+                onClick={() => setTab(item.id)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="settings-pages">
+            {tab === 'appearance' && (
+              <div className="settings-page">
+                <div className="settings-page-head">
+                  <div>
+                    <h3>外观</h3>
+                    <p>背景、文字和侧边栏</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="inline-link"
+                    onClick={() => {
+                      setAppearanceError('');
+                      onAppearanceChange({ ...DEFAULT_APPEARANCE });
+                    }}
+                  >
+                    <RotateCcw size={12} />
+                    恢复默认
+                  </button>
                 </div>
-                <div className="appearance-actions">
-                  <div className="appearance-button-row">
-                    <label className="secondary-button small appearance-upload">
-                      {processingImage ? (
-                        <Loader2 size={14} className="spin" />
-                      ) : (
-                        <ImagePlus size={14} />
+
+                <section className="settings-card">
+                  <div className="settings-row">
+                    <div className="settings-row-text">
+                      <strong>背景模式</strong>
+                      <span>纯色或图片</span>
+                    </div>
+                    <div className="mini-segmented" role="tablist" aria-label="背景模式">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={appearance.mode === 'color'}
+                        className={cn(appearance.mode === 'color' && 'is-active')}
+                        onClick={() => updateAppearance({ mode: 'color' })}
+                      >
+                        纯色
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={appearance.mode === 'image'}
+                        className={cn(appearance.mode === 'image' && 'is-active')}
+                        onClick={() => updateAppearance({ mode: 'image' })}
+                      >
+                        图片
+                      </button>
+                    </div>
+                  </div>
+
+                  {appearance.mode === 'color' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="settings-row settings-row-button"
+                        onClick={() => setPicker('background')}
+                      >
+                        <div className="settings-row-text">
+                          <strong>背景颜色</strong>
+                          <span>纸张系 / 浅色系 / 深色系 / 莫兰迪</span>
+                        </div>
+                        <span className="settings-value">
+                          <i
+                            className="color-dot"
+                            style={{ backgroundColor: appearance.backgroundColor }}
+                          />
+                          <code>{appearance.backgroundColor.toUpperCase()}</code>
+                          <ChevronRight size={15} />
+                        </span>
+                      </button>
+
+                      <label className="settings-row settings-row-switch">
+                        <div className="settings-row-text">
+                          <strong>应用到侧边栏</strong>
+                          <span>保留深色渐变，只叠加所选背景色</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={appearance.applyToSidebar}
+                          onChange={(event) =>
+                            updateAppearance({ applyToSidebar: event.target.checked })
+                          }
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <>
+                      <div className="settings-row settings-image-row">
+                        <div
+                          className="settings-image-preview"
+                          style={{
+                            backgroundColor: appearance.backgroundColor,
+                            ...(appearance.backgroundImage
+                              ? { backgroundImage: `url("${appearance.backgroundImage}")` }
+                              : {}),
+                          }}
+                        >
+                          {!appearance.backgroundImage && <span>未选择图片</span>}
+                        </div>
+                        <div className="settings-image-actions">
+                          <label className="secondary-button small appearance-upload">
+                            {processingImage ? (
+                              <Loader2 size={14} className="spin" />
+                            ) : (
+                              <ImagePlus size={14} />
+                            )}
+                            {processingImage
+                              ? '处理中…'
+                              : appearance.backgroundImage
+                                ? '更换图片'
+                                : '选择图片'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={(event) => {
+                                void chooseBackground(event.target.files?.[0]);
+                                event.currentTarget.value = '';
+                              }}
+                            />
+                          </label>
+                          {appearance.backgroundImage && (
+                            <button
+                              type="button"
+                              className="ghost-button small"
+                              onClick={() =>
+                                updateAppearance({ backgroundImage: null, mode: 'color' })
+                              }
+                            >
+                              <X size={13} />
+                              移除
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <label className="settings-row settings-slider-row">
+                        <div className="settings-row-text">
+                          <strong>背景蒙层</strong>
+                          <span>让图片上的文字更清晰</span>
+                        </div>
+                        <div className="settings-slider-control">
+                          <input
+                            type="range"
+                            min={0}
+                            max={80}
+                            step={5}
+                            value={Math.round(appearance.overlay * 100)}
+                            onChange={(event) =>
+                              updateAppearance({ overlay: Number(event.target.value) / 100 })
+                            }
+                          />
+                          <span>{Math.round(appearance.overlay * 100)}%</span>
+                        </div>
+                      </label>
+                    </>
+                  )}
+                </section>
+
+                <section className="settings-card">
+                  <button
+                    type="button"
+                    className="settings-row settings-row-button"
+                    onClick={() => setPicker('text')}
+                  >
+                    <div className="settings-row-text">
+                      <strong>文字颜色</strong>
+                      <span>浅色文字自动切换深色面板</span>
+                    </div>
+                    <span className="settings-value">
+                      <i
+                        className="color-dot"
+                        style={{ backgroundColor: appearance.textColor }}
+                      />
+                      <code>{appearance.textColor.toUpperCase()}</code>
+                      <ChevronRight size={15} />
+                    </span>
+                  </button>
+                </section>
+
+                {appearanceError && (
+                  <p className="field-help appearance-error">{appearanceError}</p>
+                )}
+                <p className="settings-footnote">外观修改会立即预览并自动保存。</p>
+              </div>
+            )}
+
+            {tab === 'ai' && (
+              <form id="settings-ai-form" className="settings-page" onSubmit={submit}>
+                <div className="settings-page-head">
+                  <div>
+                    <h3>AI 与模型</h3>
+                    <p>DeepSeek（兼容 OpenAI 接口）</p>
+                  </div>
+                  <a
+                    className="inline-link"
+                    href="https://platform.deepseek.com/api_keys"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    获取 API Key
+                    <ExternalLink size={12} />
+                  </a>
+                </div>
+
+                <section className="settings-card">
+                  <label className="field">
+                    <span className="field-label">
+                      API Key
+                      {settings.llm.apiKeySource === 'env' && (
+                        <span className="tag">来自环境变量</span>
                       )}
-                      {processingImage
-                        ? '处理中…'
-                        : appearance.backgroundImage
-                          ? '更换图片'
-                          : '选择背景图片'}
+                      {settings.llm.apiKeySource === 'settings' && <span className="tag">已保存</span>}
+                    </span>
+                    <div className="secret-input">
+                      <input
+                        type={showKey ? 'text' : 'password'}
+                        value={apiKey}
+                        onChange={(event) => setApiKey(event.target.value)}
+                        placeholder={keyConfigured ? '已配置，留空保持不变' : 'sk-...'}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      <button
+                        type="button"
+                        className="secret-toggle"
+                        onClick={() => setShowKey((value) => !value)}
+                        aria-label={showKey ? '隐藏 Key' : '显示 Key'}
+                      >
+                        {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                  </label>
+
+                  {settings.llm.hasApiKey && (
+                    <label className="checkbox-field">
+                      <input
+                        type="checkbox"
+                        checked={clearKey}
+                        onChange={(event) => setClearKey(event.target.checked)}
+                      />
+                      <span>清除本机已保存的 API Key</span>
+                    </label>
+                  )}
+
+                  <div className="field-grid">
+                    <label className="field">
+                      <span className="field-label">Base URL</span>
+                      <input
+                        value={baseUrl}
+                        onChange={(event) => setBaseUrl(event.target.value)}
+                        placeholder="https://api.deepseek.com"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">模型</span>
+                      <input
+                        value={model}
+                        onChange={(event) => setModel(event.target.value)}
+                        placeholder="deepseek-chat"
+                        spellCheck={false}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="settings-form-actions">
+                    <button type="submit" className="primary-button" disabled={saving}>
+                      {saving ? (
+                        <Loader2 size={16} className="spin" />
+                      ) : (
+                        <Check size={16} />
+                      )}
+                      {saving ? '保存中…' : saved ? '已保存' : '保存 AI 设置'}
+                    </button>
+                  </div>
+                </section>
+
+                <p className="settings-footnote">
+                  Key 只保存在本机，不会进入学习记录导出文件。
+                </p>
+                <ErrorNote message={error} />
+              </form>
+            )}
+
+            {tab === 'data' && (
+              <div className="settings-page">
+                <div className="settings-page-head">
+                  <div>
+                    <h3>数据与备份</h3>
+                    <p>学习记录可以导出、迁移和合并</p>
+                  </div>
+                </div>
+
+                <section className="settings-card">
+                  <div className="settings-row">
+                    <div className="settings-row-text">
+                      <strong>当前学习记录</strong>
+                      <span>单词、笔记、词库、词典缓存和 AI 对话</span>
+                    </div>
+                    <span className="settings-count">
+                      {wordCount} 词 · {groupCount} 词库
+                    </span>
+                  </div>
+                  <div className="settings-data-actions">
+                    <button
+                      type="button"
+                      className="secondary-button small"
+                      onClick={onExportBackup}
+                      disabled={backupBusy}
+                    >
+                      <Download size={13} />
+                      导出学习记录
+                    </button>
+                    <label
+                      className={cn(
+                        'secondary-button small backup-upload',
+                        backupBusy && 'is-busy',
+                      )}
+                    >
+                      <Upload size={13} />
+                      导入学习记录
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".json,application/json"
                         hidden
+                        disabled={backupBusy}
                         onChange={(event) => {
-                          void chooseBackground(event.target.files?.[0]);
+                          const file = event.target.files?.[0];
+                          if (file) onImportBackup(file);
                           event.currentTarget.value = '';
                         }}
                       />
                     </label>
-                    {appearance.backgroundImage && (
-                      <button
-                        type="button"
-                        className="ghost-button small"
-                        onClick={() => updateAppearance({ backgroundImage: null, mode: 'color' })}
-                      >
-                        <X size={13} />
-                        移除
-                      </button>
+                  </div>
+                </section>
+
+                <div className="settings-note">
+                  {isNativeApp ? (
+                    <p>
+                      <strong>数据只保存在这台手机上。</strong>
+                      单词、笔记、AI 对话和 API Key 都存在 App 的私有存储中，卸载 App
+                      会一并删除。
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>数据只在这台电脑上。</strong>
+                      单词、笔记和词典缓存保存在 <code>data/vnote.json</code>。API Key
+                      也保存在本地文件中，请勿把 data 目录分享给别人。
+                    </p>
+                  )}
+                  <p>学习记录不包含 API Key、书籍和文章缓存、外观背景图片。</p>
+                </div>
+              </div>
+            )}
+
+            {tab === 'about' && (
+              <div className="settings-page">
+                <div className="settings-page-head">
+                  <div>
+                    <h3>关于与更新</h3>
+                    <p>当前版本 v{APP_VERSION}</p>
+                  </div>
+                </div>
+
+                <section className="settings-card">
+                  <div className="update-card">
+                    {updateStatus === 'checking' ? (
+                      <div className="update-line">
+                        <RefreshCw size={15} className="spin" />
+                        <span>正在连接 GitHub 检查更新…</span>
+                      </div>
+                    ) : updateStatus === 'error' ? (
+                      <div className="update-line is-error">
+                        <AlertCircle size={15} />
+                        <span>{updateError || '检查更新失败，请稍后再试。'}</span>
+                      </div>
+                    ) : updateInfo?.updateAvailable ? (
+                      <>
+                        <div className="update-line is-available">
+                          <Download size={15} />
+                          <span>
+                            发现新版本 <strong>v{updateInfo.latestVersion}</strong>
+                          </span>
+                        </div>
+                        <p className="update-detail">
+                          当前 v{APP_VERSION}
+                          {updateInfo.size ? ` · ${formatBytes(updateInfo.size)}` : ''}
+                          {updateInfo.sha256
+                            ? ` · SHA-256 ${updateInfo.sha256.slice(0, 12)}…`
+                            : ''}
+                          {updateInfo.commitSha ? ` · 提交 ${updateInfo.commitSha}` : ''}
+                        </p>
+                        {updateInfo.notes && <p className="update-notes">{updateInfo.notes}</p>}
+                        <div className="update-actions">
+                          <button
+                            type="button"
+                            className="primary-button small"
+                            onClick={() =>
+                              onOpenDownload(updateInfo.urls[0] ?? updateInfo.downloadUrl)
+                            }
+                          >
+                            <Download size={14} />
+                            {updateInfo.urls.length > 1 ? '镜像下载 APK' : '下载 APK'}
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary-button small"
+                            onClick={() => onOpenDownload(GITHUB_APK_URL)}
+                          >
+                            GitHub 原地址
+                          </button>
+                        </div>
+                        {updateInfo.urls.length > 1 && (
+                          <div className="mirror-lines">
+                            <span>线路：</span>
+                            {updateInfo.urls.map((url) => (
+                              <button
+                                type="button"
+                                key={url}
+                                className="mirror-link"
+                                title={url}
+                                onClick={() => onOpenDownload(url)}
+                              >
+                                {mirrorLabel(url)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : updateInfo ? (
+                      <>
+                        <div className="update-line is-current">
+                          <Check size={15} />
+                          <span>已是最新版本</span>
+                        </div>
+                        <p className="update-detail">
+                          当前 v{APP_VERSION} · GitHub v{updateInfo.latestVersion}
+                          {updateInfo.commitSha ? ` · 最新提交 ${updateInfo.commitSha}` : ''}
+                        </p>
+                      </>
+                    ) : (
+                      <div className="update-line">
+                        <GitBranch size={15} />
+                        <span>从 GitHub 获取最新版本信息</span>
+                      </div>
                     )}
                   </div>
-                  <p className="field-help">图片会压缩后保存在本机，不会上传。</p>
-                </div>
-              </div>
 
-              <label className="appearance-slider">
-                <span className="field-label">
-                  背景蒙层
-                  <span className="field-optional">{Math.round(appearance.overlay * 100)}%</span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={80}
-                  step={5}
-                  value={Math.round(appearance.overlay * 100)}
-                  onChange={(event) =>
-                    updateAppearance({ overlay: Number(event.target.value) / 100 })
-                  }
-                />
-              </label>
-            </>
-          )}
-
-          {appearance.mode === 'color' && (
-            <label className="appearance-toggle">
-              <span>
-                <strong>应用到侧边栏</strong>
-                <small>保留深色渐变，只叠加所选背景色</small>
-              </span>
-              <input
-                type="checkbox"
-                checked={appearance.applyToSidebar}
-                onChange={(event) =>
-                  updateAppearance({ applyToSidebar: event.target.checked })
-                }
-              />
-            </label>
-          )}
-
-          <div className="appearance-text-color">
-            <span className="field-label">
-              <Palette size={13} />
-              文字颜色
-              <span className="field-optional">浅色文字自动切换深色面板</span>
-            </span>
-            <ColorPalette
-              value={appearance.textColor}
-              groups={TEXT_PALETTE_GROUPS}
-              onChange={(color) => updateAppearance({ textColor: color })}
-              ariaLabel="选择文字颜色"
-              customLabel="自定义文字颜色"
-            />
-          </div>
-
-          {appearanceError && <p className="field-help appearance-error">{appearanceError}</p>}
-          <p className="field-help">外观修改会立即预览并自动保存。</p>
-        </div>
-
-        <div className="settings-section">
-          <div className="settings-section-head">
-            <h3>DeepSeek API</h3>
-            <a
-              className="inline-link"
-              href="https://platform.deepseek.com/api_keys"
-              target="_blank"
-              rel="noreferrer"
-            >
-              获取 API Key
-              <ExternalLink size={12} />
-            </a>
-          </div>
-
-          <label className="field">
-            <span className="field-label">
-              API Key
-              {settings.llm.apiKeySource === 'env' && <span className="tag">来自环境变量</span>}
-              {settings.llm.apiKeySource === 'settings' && <span className="tag">已保存</span>}
-            </span>
-            <div className="secret-input">
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-                placeholder={keyConfigured ? '已配置，留空保持不变' : 'sk-...'}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <button
-                type="button"
-                className="secret-toggle"
-                onClick={() => setShowKey((value) => !value)}
-                aria-label={showKey ? '隐藏 Key' : '显示 Key'}
-              >
-                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-          </label>
-
-          {settings.llm.hasApiKey && (
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={clearKey}
-                onChange={(event) => setClearKey(event.target.checked)}
-              />
-              <span>清除本机已保存的 API Key</span>
-            </label>
-          )}
-
-          <div className="field-grid">
-            <label className="field">
-              <span className="field-label">Base URL</span>
-              <input
-                value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder="https://api.deepseek.com"
-                spellCheck={false}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">模型</span>
-              <input
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-                placeholder="deepseek-chat"
-                spellCheck={false}
-              />
-            </label>
-          </div>
-        </div>
-
-        <div className="settings-note">
-          {isNativeApp ? (
-            <>
-              <p>
-                <strong>数据只保存在这台手机上。</strong>
-                单词、笔记、AI 对话和 API Key 都存在 App 的私有存储中，卸载 App 会一并删除。
-              </p>
-              <p>没有配置 Key 时，查词、发音和笔记依然可用，只有 AI 对话需要它。</p>
-            </>
-          ) : (
-            <>
-              <p>
-                <strong>数据只在这台电脑上。</strong>
-                单词、笔记和词典缓存保存在 <code>data/vnote.json</code>。API Key
-                也保存在本地文件中，请勿把 data 目录分享给别人。
-              </p>
-              <p>没有配置 Key 时，查词、发音和笔记依然可用，只有 AI 对话需要它。</p>
-            </>
-          )}
-        </div>
-
-        <div className="settings-section backup-section">
-          <div className="settings-section-head">
-            <h3>
-              <ArchiveRestore size={15} />
-              学习记录
-            </h3>
-            <span className="about-version">
-              {wordCount} 个词 · {groupCount} 个词库
-            </span>
-          </div>
-
-          <p className="field-help">
-            导出单词、笔记、学习状态、自定义词库和 AI 对话，用于备份或换设备。
-          </p>
-
-          <div className="about-actions backup-actions">
-            <button
-              type="button"
-              className="secondary-button small"
-              onClick={onExportBackup}
-              disabled={backupBusy}
-            >
-              <Download size={13} />
-              导出学习记录
-            </button>
-            <label className={cn('secondary-button small backup-upload', backupBusy && 'is-busy')}>
-              <Upload size={13} />
-              导入学习记录
-              <input
-                type="file"
-                accept=".json,application/json"
-                hidden
-                disabled={backupBusy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onImportBackup(file);
-                  event.currentTarget.value = '';
-                }}
-              />
-            </label>
-          </div>
-          <p className="field-help">
-            不包含 DeepSeek API Key、书籍和文章缓存；导入采用合并方式，不会删除现有记录。
-          </p>
-        </div>
-
-        <div className="settings-section about-section">
-          <div className="settings-section-head">
-            <h3>
-              <GitBranch size={15} />
-              关于与更新
-            </h3>
-            <span className="about-version">v{APP_VERSION}</span>
-          </div>
-
-          <div className="update-card">
-            {updateStatus === 'checking' ? (
-              <div className="update-line">
-                <RefreshCw size={15} className="spin" />
-                <span>正在连接 GitHub 检查更新…</span>
-              </div>
-            ) : updateStatus === 'error' ? (
-              <div className="update-line is-error">
-                <AlertCircle size={15} />
-                <span>{updateError || '检查更新失败，请稍后再试。'}</span>
-              </div>
-            ) : updateInfo?.updateAvailable ? (
-              <>
-                <div className="update-line is-available">
-                  <Download size={15} />
-                  <span>
-                    发现新版本 <strong>v{updateInfo.latestVersion}</strong>
-                  </span>
-                </div>
-                <p className="update-detail">
-                  当前 v{APP_VERSION}
-                  {updateInfo.size ? ` · ${formatBytes(updateInfo.size)}` : ''}
-                  {updateInfo.sha256 ? ` · SHA-256 ${updateInfo.sha256.slice(0, 12)}…` : ''}
-                  {updateInfo.commitSha ? ` · 提交 ${updateInfo.commitSha}` : ''}
-                </p>
-                {updateInfo.notes && <p className="update-notes">{updateInfo.notes}</p>}
-                <div className="update-actions">
-                  <button
-                    type="button"
-                    className="primary-button small"
-                    onClick={() =>
-                      onOpenDownload(updateInfo.urls[0] ?? updateInfo.downloadUrl)
-                    }
-                  >
-                    <Download size={14} />
-                    {updateInfo.urls.length > 1 ? '镜像下载 APK' : '下载 APK'}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button small"
-                    onClick={() => onOpenDownload(GITHUB_APK_URL)}
-                  >
-                    GitHub 原地址
-                  </button>
-                </div>
-                {updateInfo.urls.length > 1 && (
-                  <div className="mirror-lines">
-                    <span>线路：</span>
-                    {updateInfo.urls.map((url) => (
-                      <button
-                        type="button"
-                        key={url}
-                        className="mirror-link"
-                        title={url}
-                        onClick={() => onOpenDownload(url)}
-                      >
-                        {mirrorLabel(url)}
-                      </button>
-                    ))}
+                  <div className="about-actions">
+                    <button
+                      type="button"
+                      className="secondary-button small"
+                      onClick={onCheckUpdates}
+                      disabled={updateStatus === 'checking'}
+                    >
+                      <RefreshCw size={13} className={cn(updateStatus === 'checking' && 'spin')} />
+                      检查更新
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost-button small"
+                      onClick={onOpenRepo}
+                    >
+                      <GitBranch size={13} />
+                      GitHub 仓库
+                    </button>
                   </div>
-                )}
-              </>
-            ) : updateInfo ? (
-              <>
-                <div className="update-line is-current">
-                  <Check size={15} />
-                  <span>已是最新版本</span>
-                </div>
-                <p className="update-detail">
-                  当前 v{APP_VERSION} · GitHub v{updateInfo.latestVersion}
-                  {updateInfo.commitSha ? ` · 最新提交 ${updateInfo.commitSha}` : ''}
+                </section>
+
+                <p className="settings-footnote">
+                  版本信息来自公开的 GitHub 仓库；镜像只是加速下载，不会自动安装。
                 </p>
-              </>
-            ) : (
-              <div className="update-line">
-                <GitBranch size={15} />
-                <span>从 GitHub 获取最新版本信息</span>
               </div>
             )}
           </div>
-
-          <div className="about-actions">
-            <button
-              type="button"
-              className="secondary-button small"
-              onClick={onCheckUpdates}
-              disabled={updateStatus === 'checking'}
-            >
-              <RefreshCw size={13} className={cn(updateStatus === 'checking' && 'spin')} />
-              检查更新
-            </button>
-            <button type="button" className="ghost-button small" onClick={onOpenRepo}>
-              <GitBranch size={13} />
-              GitHub 仓库
-            </button>
-          </div>
-          <p className="field-help">
-            版本信息来自公开的 GitHub 仓库；镜像只是加速下载，不会自动安装。
-          </p>
         </div>
+      </Modal>
 
-        <ErrorNote message={error} />
-      </form>
-    </Modal>
+      {picker && (
+        <ColorPickerDialog
+          open
+          title={picker === 'background' ? '选择背景颜色' : '选择文字颜色'}
+          value={picker === 'background' ? appearance.backgroundColor : appearance.textColor}
+          groups={picker === 'background' ? BACKGROUND_PALETTE_GROUPS : TEXT_PALETTE_GROUPS}
+          onClose={() => setPicker(null)}
+          onSelect={(color) => {
+            updateAppearance(
+              picker === 'background' ? { backgroundColor: color } : { textColor: color },
+            );
+            setPicker(null);
+          }}
+        />
+      )}
+    </>
   );
 }
-

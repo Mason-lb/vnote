@@ -1,7 +1,3 @@
-import { Check } from 'lucide-react';
-import { isLightColor, normalizeHexColor } from '../appearance';
-import { cn } from '../utils';
-
 export interface PaletteColor {
   value: string;
   label: string;
@@ -10,14 +6,6 @@ export interface PaletteColor {
 export interface PaletteGroup {
   label: string;
   colors: PaletteColor[];
-}
-
-export interface ColorPaletteProps {
-  value: string;
-  groups: PaletteGroup[];
-  onChange: (color: string) => void;
-  customLabel?: string;
-  ariaLabel?: string;
 }
 
 export const BACKGROUND_PALETTE_GROUPS: PaletteGroup[] = [
@@ -84,58 +72,3 @@ export const TEXT_PALETTE_GROUPS: PaletteGroup[] = [
     ],
   },
 ];
-
-export function ColorPalette({
-  value,
-  groups,
-  onChange,
-  customLabel = '自定义颜色',
-  ariaLabel = '选择颜色',
-}: ColorPaletteProps) {
-  const selected = normalizeHexColor(value, '#000000');
-  return (
-    <div className="color-palette">
-      {groups.map((group) => (
-        <div className="palette-group" key={group.label}>
-          <span className="palette-group-label">{group.label}</span>
-          <div className="palette-swatches">
-            {group.colors.map((color) => {
-              const active = selected === color.value;
-              return (
-                <button
-                  type="button"
-                  key={color.value}
-                  className={cn('palette-swatch', active && 'is-active')}
-                  style={{
-                    backgroundColor: color.value,
-                    color: isLightColor(color.value) ? '#1b2a24' : '#fffdf7',
-                  }}
-                  title={`${color.label} ${color.value}`}
-                  aria-label={`${group.label}：${color.label}`}
-                  aria-pressed={active}
-                  onClick={() => onChange(color.value)}
-                >
-                  {active && <Check size={13} strokeWidth={3} />}
-                </button>
-              );
-            })}
-            <label className="palette-swatch is-custom" title={customLabel}>
-              <span
-                className="palette-custom-dot"
-                style={{ backgroundColor: selected }}
-                aria-hidden="true"
-              />
-              <span className="palette-custom-plus">+</span>
-              <input
-                type="color"
-                value={selected}
-                aria-label={`${ariaLabel}（自定义）`}
-                onChange={(event) => onChange(event.target.value)}
-              />
-            </label>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}

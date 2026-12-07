@@ -14,7 +14,7 @@ vnote-learning-2026-12-05-2210.json
 {
   "format": "vnote.learning",
   "formatVersion": 1,
-  "appVersion": "1.6.0",
+  "appVersion": "1.7.0",
   "exportedAt": "2026-12-05T14:10:00.000Z",
   "createdAt": "2026-11-01T09:00:00.000Z",
   "counts": {

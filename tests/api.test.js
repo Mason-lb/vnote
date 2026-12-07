@@ -23,7 +23,7 @@ afterEach(async () => {
 test('GET /api/health returns the documented payload', async () => {
   const response = await ctx.get('/api/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.6.0' });
+  assert.deepEqual(response.data, { ok: true, name: 'vnote', version: '1.7.0' });
 });
 
 test('GET /api/state starts empty with masked default settings', async () => {
@@ -386,7 +386,7 @@ test('GET /api/export is an attachment with full data and no API key', async () 
   const payload = JSON.parse(response.text);
   assert.equal(payload.format, 'vnote.learning');
   assert.equal(payload.formatVersion, 1);
-  assert.equal(payload.appVersion, '1.6.0');
+  assert.equal(payload.appVersion, '1.7.0');
   assert.equal(payload.version, 1);
   assert.deepEqual(payload.counts, { groups: 1, words: 1, mastered: 0, notes: 1, chats: 0 });
   assert.equal(payload.groups.length, 1);
