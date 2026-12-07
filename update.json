@@ -1,7 +1,7 @@
-﻿{
+{
   "sha256": "7b6e6f15f17087cfd44b2a193ca0a67d2001f41a116538297e44c2be172ca605",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@main/vnote.apk",
+    "https://cdn.jsdelivr.net/gh/Mason-lb/vnote@97159ab86bd482a55c40a236094642b8f23beb72/vnote.apk",
     "https://ghproxy.net/https://github.com/Mason-lb/vnote/raw/main/vnote.apk",
     "https://github.com/Mason-lb/vnote/raw/main/vnote.apk"
   ],
@@ -9,4 +9,3 @@
   "size": 3994088,
   "notes": "新增纯色/图片背景模式、分组调色板和侧边栏叠加色。"
 }
-
